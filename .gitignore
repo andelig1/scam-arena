@@ -1,0 +1,59 @@
+# ============================================================
+# ScamArena — Python 项目 .gitignore
+# ============================================================
+
+# ---- 环境变量与密钥（重要：.env 含真实 API Key，禁止提交）----
+.env
+.env.*
+!.env.example
+
+# ---- Python 虚拟环境 ----
+.venv/
+venv/
+env/
+ENV/
+
+# ---- Python 缓存与构建产物 ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ---- 测试与质量工具缓存 ----
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+
+# ---- 运行时数据与日志 ----
+*.log
+logs/
+instance/
+*.sqlite
+*.db
+*.sqlite3
+
+# ---- 前端 ----
+node_modules/
+frontend/dist/
+frontend/build/
+*.min.js.map
+
+# ---- IDE / 编辑器 ----
+.vscode/
+.idea/
+*.swp
+*.sublime-workspace
+
+# ---- 操作系统 ----
+.DS_Store
+Thumbs.db
+
+# ---- 个人/本机配置 ----
+.claude/

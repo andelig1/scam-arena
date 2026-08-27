@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QQ 校园反诈演练</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#1e1e2e;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
+.qq-window{width:960px;height:640px;background:#f5f5f5;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden}
+.qq-titlebar{background:#12b7f5;color:#fff;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13px;flex-shrink:0}
+.qq-titlebar .title{font-weight:bold}
+.qq-titlebar .info{font-size:11px;opacity:.9}
+.qq-body{display:flex;flex:1;overflow:hidden}
+/* 左侧联系人栏 */
+.contact-panel{width:190px;background:#e8e8ea;border-right:1px solid #d5d5d5;display:flex;flex-direction:column;flex-shrink:0}
+.contact-panel .tabs{display:flex;border-bottom:1px solid #d5d5d5}
+.contact-panel .tab{flex:1;text-align:center;padding:8px 0;font-size:12px;cursor:pointer;background:#e8e8ea;border:none;outline:none;color:#666}
+.contact-panel .tab.active{background:#f5f5f5;color:#12b7f5;border-bottom:2px solid #12b7f5;font-weight:bold}
+.contact-list{flex:1;overflow-y:auto}
+.contact-item{padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;transition:background .15s}
+.contact-item:hover{background:#d5d5da}
+.contact-item.active{background:#cce4f7}
+.contact-item .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.avatar.fraudster{background:#ff6b6b;color:#fff}
+.avatar.official{background:#4ecdc4;color:#fff}
+.avatar.friend{background:#ffe66d;color:#333}
+.avatar.supervisor{background:#a29bfe;color:#fff}
+.contact-item .contact-info{overflow:hidden;flex:1}
+.contact-item .contact-name{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-item .contact-sub{font-size:10px;color:#999}
+.contact-item .badge{background:#ff4757;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:auto;display:none}
+/* 聊天区 */
+.chat-area{flex:1;display:flex;flex-direction:column;background:#fff;min-width:0}
+.chat-header{padding:9px 14px;border-bottom:1px solid #eee;font-size:14px;font-weight:bold;background:#fafafa;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
+.chat-header .thinking{font-size:11px;color:#12b7f5;font-weight:normal;display:none}
+.chat-header .pressure-bar{font-size:11px;color:#ff6b6b;padding:2px 8px;background:#fff0f0;border-radius:4px;display:none}
+.chat-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+/* 消息气泡 */
+.msg-row{display:flex;flex-direction:column;max-width:80%}
+.msg-row.other{align-self:flex-start;align-items:flex-start}
+.msg-row.self{align-self:flex-end;align-items:flex-end}
+.msg-row.system{align-self:center;align-items:center;max-width:94%}
+.msg-bubble{padding:9px 13px;border-radius:10px;font-size:13px;line-height:1.7;word-break:break-word}
+.msg-row.other .msg-bubble{background:#f0f0f0;border-bottom-left-radius:2px}
+.msg-row.self .msg-bubble{background:#96d4f7;border-bottom-right-radius:2px}
+.msg-row.system .msg-bubble{background:#fffbe6;color:#777;font-size:11px;text-align:center}
+.msg-sender{font-size:10px;color:#999;margin-bottom:2px;padding:0 4px}
+.msg-row.self .msg-sender{text-align:right}
+/* 链接按钮 */
+.link-btn{display:inline-block;margin:4px 2px;padding:7px 14px;background:#12b7f5;color:#fff;border-radius:6px;cursor:pointer;font-size:12px;border:none;transition:background .2s}
+.link-btn:hover{background:#0d9fd6}
+/* 输入区 */
+.chat-input-area{border-top:1px solid #eee;padding:8px 12px;display:flex;gap:8px;align-items:flex-end;flex-shrink:0;background:#fafafa}
+.chat-input-area textarea{flex:1;height:50px;max-height:80px;border:1px solid #ddd;border-radius:6px;padding:8px 10px;font-size:13px;resize:none;outline:none;font-family:inherit}
+.chat-input-area textarea:focus{border-color:#12b7f5}
+.chat-input-area .action-btns{display:flex;gap:4px}
+.chat-input-area button{padding:6px 10px;border:none;border-radius:5px;cursor:pointer;font-size:12px;white-space:nowrap}
+.chat-input-area button:hover{opacity:.85}
+.btn-send{background:#12b7f5;color:#fff;font-weight:bold;padding:6px 16px!important}
+.btn-search{background:#ffd93d;color:#333}
+.btn-call{background:#6c5ce7;color:#fff}
+.btn-report{background:#ff6b6b;color:#fff;font-weight:bold}
+.btn-judge{background:#e17055;color:#fff;font-weight:bold}
+/* 通话面板 */
+.call-panel{display:none;position:absolute;bottom:130px;left:220px;right:20px;background:#2c3e50;color:#fff;border-radius:8px;padding:14px 18px;z-index:10;animation:slideUp .3s}
+.call-panel.show{display:flex;align-items:center;gap:12px}
+.call-panel .call-status{font-size:11px;color:#aaa}
+.call-panel .call-number{font-size:14px;font-weight:bold}
+.call-panel .call-content{flex:1;font-size:12px;max-height:80px;overflow-y:auto}
+.call-panel .call-hangup{background:#e74c3c;color:#fff;border:none;padding:8px 16px;border-radius:4px;cursor:pointer;font-size:12px}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+/* 督导面板 */
+.supervisor-panel{border-top:2px solid #ffeaa7;padding:10px 14px;max-height:150px;overflow-y:auto;font-size:12px;line-height:1.8;background:#fef9e7;display:none;flex-shrink:0}
+.supervisor-panel.show{display:block}
+.supervisor-panel .sup-header{font-weight:bold;color:#e17055;margin-bottom:6px;cursor:pointer;font-size:13px}
+.supervisor-panel h3{font-size:13px;color:#d63031;margin:4px 0}
+.supervisor-panel strong{color:#d63031}
+/* 场景选择 */
+.scene-select{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px;align-items:center;height:100%}
+.scene-select h2{font-size:20px;color:#333;margin-bottom:8px}
+.scene-card{width:85%;padding:14px 16px;border:2px solid #eee;border-radius:8px;cursor:pointer;transition:all .2s;font-size:13px;background:#fff}
+.scene-card:hover{border-color:#12b7f5;background:#f0f9ff}
+.scene-card .diff{color:#f39c12;font-size:11px}
+.scene-card small{color:#888}
+/* 弹窗 */
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:100;justify-content:center;align-items:center}
+.modal-overlay.show{display:flex}
+.modal-box{background:#fff;border-radius:10px;padding:24px;max-width:480px;width:90%;max-height:70vh;overflow-y:auto;font-size:13px;line-height:1.8}
+.modal-box h3{margin-bottom:10px;font-size:16px}
+.modal-box input{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:4px;margin:8px 0;font-size:13px}
+.modal-box button{margin:6px 4px;padding:7px 16px;border:none;border-radius:4px;cursor:pointer;font-size:13px}
+.modal-close{float:right;cursor:pointer;font-size:20px;color:#aaa;line-height:1}
+.btn-fraud{background:#ff6b6b;color:#fff}
+.btn-legit{background:#00b894;color:#fff}
+/* Toast */
+.env-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 24px;border-radius:20px;font-size:12px;z-index:200;animation:toastAnim 4s ease forwards}
+@keyframes toastAnim{0%{opacity:0;transform:translateX(-50%) translateY(20px)}10%{opacity:1;transform:translateX(-50%) translateY(0)}70%{opacity:1}100%{opacity:0}}
+</style>
+</head>
+<body>
+<div class="qq-window" id="app" style="position:relative">
+  <div class="qq-titlebar">
+    <span class="title">QQ 校园反诈演练</span>
+    <span class="info" id="scenarioInfo"></span>
+  </div>
+  <div class="qq-body">
+    <!-- 左侧联系人 -->
+    <div class="contact-panel">
+      <div class="tabs"><button class="tab active" onclick="switchTab('contacts')">联系人</button><button class="tab" onclick="switchTab('groups')">群聊</button></div>
+      <div class="contact-list" id="contactList"></div>
+    </div>
+    <!-- 聊天区 -->
+    <div class="chat-area" id="chatArea" style="position:relative">
+      <!-- 场景选择 -->
+      <div class="scene-select" id="sceneSelect"></div>
+      <!-- 聊天头部 -->
+      <div class="chat-header" id="chatHeader" style="display:none">
+        <span id="chatTitle">选择一个联系人</span>
+        <span class="thinking" id="thinkingIndicator">💭 对方正在输入...</span>
+        <span class="pressure-bar" id="pressureBar">⏰ 时间压力</span>
+      </div>
+      <!-- 消息区 -->
+      <div class="chat-messages" id="chatMessages"></div>
+      <!-- 通话面板 -->
+      <div class="call-panel" id="callPanel">
+        <div>
+          <div class="call-status">📞 通话中</div>
+          <div class="call-number" id="callNumber"></div>
+        </div>
+        <div class="call-content" id="callContent"></div>
+        <button class="call-hangup" onclick="hangUp()">挂断</button>
+      </div>
+      <!-- 督导面板 -->
+      <div class="supervisor-panel" id="supervisorPanel">
+        <div class="sup-header" onclick="toggleSupervisor()">🛡 反诈督导分析 ▾</div>
+        <div id="supervisorContent"></div>
+      </div>
+      <!-- 输入 -->
+      <div class="chat-input-area" id="chatInput" style="display:none">
+        <textarea id="msgInput" placeholder="输入消息..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doSend()}"></textarea>
+        <button class="btn-send" onclick="doSend()">发送</button>
+        <div class="action-btns">
+          <button class="btn-search" onclick="openSearch()" title="搜索验证">🔍</button>
+          <button class="btn-call" onclick="openCallDialog()" title="拨打电话">📞</button>
+          <button class="btn-report" onclick="reportPolice()" title="报警">🚨</button>
+          <button class="btn-judge" onclick="openJudgment()">做判断</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- 弹窗 -->
+<div class="modal-overlay" id="modalOverlay"><div class="modal-box" id="modalContent"></div></div>
+
+<script>
+// ==================== 全局状态 ====================
+const API = '/api';
+let gameId = '';
+let contacts = [];           // 所有联系人
+let chatLogs = {};           // {contactId: [messages]}
+let currentContactId = null;
+let registeredLinks = [];    // 已注册的钓鱼链接
+let linkButtons = [];
+let isProcessing = false;
+
+// ==================== API ====================
+async function post(url, data={}){
+  const r = await fetch(API+url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  return r.json();
+}
+
+// ==================== 场景选择 ====================
+async function loadScenarios() {
+  const res = await (await fetch(API+'/scenarios')).json();
+  const data = res.data || [];
+  const el = document.getElementById('sceneSelect');
+  el.innerHTML = '<h2>选择训练场景</h2>' + data.map((s,i) => `
+    <div class="scene-card" onclick="startGame('${s.id}')" style="cursor:pointer">
+      <strong>${s.type} ${s.name}</strong>&nbsp;
+      <span class="diff">${'★'.repeat(s.difficulty)}${'☆'.repeat(5-s.difficulty)}</span>
+      <br><small>${s.description}</small>
+      ${s.fraudster_count>0?`<br><small>诈骗角色：${s.fraudster_count}人</small>`:''}
+    </div>
+  `).join('');
+  el.style.display = 'flex';
+}
+
+// ==================== 开始游戏 ====================
+async function startGame(scenarioId) {
+  document.getElementById('sceneSelect').style.display = 'none';
+  document.getElementById('chatHeader').style.display = 'flex';
+  document.getElementById('chatInput').style.display = 'flex';
+  chatLogs = {};
+  contacts = [];
+  linkButtons = [];
+
+  const res = await post('/game/init', {scenario_id: scenarioId});
+  if (!res.success) { alert(res.error); return; }
+  const d = res.data;
+  gameId = d.game_id;
+  document.getElementById('scenarioInfo').textContent = '| '+d.scenario.name;
+
+  // 加载联系人
+  const cres = await (await fetch(API+'/game/contacts/'+gameId)).json();
+  contacts = (cres.data||[]).map(c => {
+    chatLogs[c.id] = [];
+    return c;
+  });
+  renderContacts();
+
+  // 系统消息
+  addMsg('system', '📖 '+d.intro_story);
+  addMsg('system','提示：你可以在左侧切换联系人，使用下方工具栏进行调查。遇到可疑情况可以拨打110或点击🚨报警。');
+
+  // 开始第一轮
+  await startNewRound();
+}
+
+// ==================== 联系人 ====================
+function renderContacts() {
+  const el = document.getElementById('contactList');
+  el.innerHTML = contacts.map(c => {
+    let icon = c.type==='fraudster'?'👮':c.type==='official'?'🏫':c.type==='friend'?'👤':'🛡';
+    return `<div class="contact-item${currentContactId===c.id?' active':''}" onclick="selectContact('${c.id}')">
+      <div class="avatar ${c.type}">${icon}</div>
+      <div class="contact-info"><div class="contact-name">${c.name}</div><div class="contact-sub">${c.type==='fraudster'?'诈骗方':c.type==='official'?'官方机构':c.type==='friend'?'好友':'群聊'}</div></div>
+    </div>`;
+  }).join('');
+}
+
+function selectContact(id) {
+  currentContactId = id;
+  renderContacts();
+  const c = contacts.find(x => x.id === id);
+  if (!c) return;
+  document.getElementById('chatTitle').textContent = (c.type==='fraudster'?'🚨 ':'') + c.name;
+  renderChatForContact(id);
+  // 如果是朋友，输入框提示不同
+  document.getElementById('msgInput').placeholder = c.type==='friend' ? '给朋友发消息...' : '输入消息...';
+}
+
+function renderChatForContact(id) {
+  const msgs = document.getElementById('chatMessages');
+  const log = chatLogs[id] || [];
+  msgs.innerHTML = log.map(m => renderOneMsg(m)).join('');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+function renderOneMsg(m) {
+  if (m.type==='system') return `<div class="msg-row system"><div class="msg-bubble">${m.text}</div></div>`;
+  if (m.type==='self') return `<div class="msg-row self"><div class="msg-sender">😎 你</div><div class="msg-bubble">${m.text}${m.links||''}</div></div>`;
+  if (m.type==='other') return `<div class="msg-row other"><div class="msg-sender">${m.sender||''}</div><div class="msg-bubble">${m.text}${m.links||''}</div></div>`;
+  return '';
+}
+
+function addMsg(type, text, contactId, senderName, linksHtml) {
+  contactId = contactId || currentContactId || 'system';
+  if (!chatLogs[contactId]) chatLogs[contactId] = [];
+  chatLogs[contactId].push({type, text, sender:senderName, links:linksHtml||''});
+  if (contactId === currentContactId || type === 'system') {
+    const msgs = document.getElementById('chatMessages');
+    msgs.innerHTML += renderOneMsg({type, text, sender:senderName, links:linksHtml||''});
+    msgs.scrollTop = msgs.scrollHeight;
+  }
+}
+
+// ==================== SSE 轮次 ====================
+async function startNewRound() {
+  if (isProcessing) return;
+  isProcessing = true;
+  showThinking(true);
+
+  try {
+    const resp = await fetch(API+'/game/round-stream', {
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({game_id: gameId})
+    });
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', lastEvent = '';
+
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, {stream: true});
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (line.startsWith('event: ')) { lastEvent = line.slice(7).trim(); continue; }
+        if (!line.startsWith('data: ')) continue;
+        try {
+          const data = JSON.parse(line.slice(6));
+          handleSSE(lastEvent, data);
+        } catch(e) {}
+      }
+    }
+  } catch(e) { console.error('SSE error:', e); }
+  showThinking(false);
+  isProcessing = false;
+}
+
+function handleSSE(eventType, data) {
+  if (!data) return;
+
+  if (eventType === 'fraudster_action' || (data.fraudster_role && data.message)) {
+    showThinking(false);
+    const fid = data.fraudster_id;
+    const name = data.fraudster_role;
+    const msg = data.message || '';
+    // 过滤思考内容
+    const cleanMsg = cleanThinking(msg);
+
+    linkButtons = data.link_buttons || [];
+    let linksHtml = linkButtons.map(l =>
+      `<button class="link-btn" onclick="clickLink('${l.link_id}')">🔗 ${l.link_text}</button>`
+    ).join(' ');
+
+    addMsg('other', cleanMsg, fid, name, linksHtml);
+    if (data.pressure?.active) {
+      document.getElementById('pressureBar').style.display = 'inline';
+    }
+    // 默认切换到发言的诈骗分子
+    if (fid && contacts.find(c => c.id === fid)) {
+      selectContact(fid);
+    }
+    document.getElementById('msgInput').focus();
+  }
+}
+
+function cleanThinking(msg) {
+  if (!msg) return '';
+  // 移除工具调用输出（如 "钓鱼链接已注册：link_id=..."）
+  msg = msg.replace(/^[^\n]*已注册[：:][^\n]*\n?/gm, '');
+  msg = msg.replace(/^[^\n]*link_id[^\n]*\n?/gm, '');
+  msg = msg.replace(/^[^\n]*学生点击后将[^\n]*\n?/gm, '');
+  // 移除思考前缀
+  const patterns = [
+    /^(好的[，,]\s*)/, /^(现在我将?[^。]*[。])/, /^(让我[^。]*[。])/,
+    /^(我需要[^。]*[。])/, /^(首先[，,]\s*)/, /^(根据[^。]*[。])/,
+    /^(已经[^。]*[。])/, /^(准备[^。]*[。])/, /^(我的消息[^。]*[。])/,
+    /^(消息已经[^。]*[。])/, /^(已生成[^。]*[。])/,
+  ];
+  for (const p of patterns) {
+    msg = msg.replace(p, '');
+  }
+  return msg.trim();
+}
+
+function showThinking(show) {
+  document.getElementById('thinkingIndicator').style.display = show ? 'inline' : 'none';
+}
+
+// ==================== 发送消息 ====================
+async function doSend() {
+  const input = document.getElementById('msgInput');
+  const msg = input.value.trim();
+  if (!msg || !currentContactId) return;
+  input.value = '';
+
+  const contact = contacts.find(c => c.id === currentContactId);
+  if (!contact) return;
+
+  addMsg('self', msg, currentContactId);
+
+  if (contact.type === 'friend') {
+    // 咨询朋友
+    await askFriendViaContact(msg);
+  } else if (contact.type === 'official') {
+    // 拨打官方电话
+    await callOfficialViaContact();
+  } else if (contact.type === 'fraudster') {
+    // 回复诈骗分子
+    await replyToFraudster(msg);
+  }
+}
+
+async function replyToFraudster(msg) {
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id: gameId, action_type:'reply', content:msg});
+  showThinking(false);
+  if (!res.success) return;
+  handleActionResult(res.data);
+  // 获取最新链接
+  await refreshLinks();
+  // 开始新一轮
+  await startNewRound();
+}
+
+async function refreshLinks() {
+  // 从游戏状态获取链接（简化处理：每次交互后重置已显示链接）
+  try {
+    const r = await (await fetch(API+'/game/state/'+gameId)).json();
+    // links 已通过 SSE 更新
+  } catch(e) {}
+}
+
+function handleActionResult(data) {
+  if (!data) return;
+  if (data.supervisor_analysis) {
+    showSupervisor(data.supervisor_analysis);
+  }
+  if (data.environment_event) {
+    showToast(data.environment_event.content);
+  }
+  if (data.state?.pressure_active) {
+    document.getElementById('pressureBar').style.display = 'inline';
+  } else {
+    document.getElementById('pressureBar').style.display = 'none';
+  }
+}
+
+// ==================== 工具操作 ====================
+async function openSearch() {
+  const query = prompt('输入搜索关键词（如：XX大学财务处电话）：');
+  if (!query) return;
+  addMsg('self', '🔍 搜索：'+query, currentContactId||'system');
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'search', content:query});
+  showThinking(false);
+  if (res.success && res.data?.action_result?.results) {
+    addMsg('system', '<b>🔍 搜索结果：</b><br>'+res.data.action_result.results.replace(/\n/g,'<br>'));
+    handleActionResult(res.data);
+  }
+}
+
+function openCallDialog() {
+  showModal('📞 拨打电话', `
+    <p>输入要拨打的电话号码：</p>
+    <input id="callNumberInput" placeholder="如：110 或 010-62781234" autofocus>
+    <p style="font-size:11px;color:#999;margin-top:4px">提示：拨打110是报警，拨打官方号码可以核实信息</p>
+    <button onclick="makeCall()" style="background:#6c5ce7;color:#fff">📞 拨打</button>
+    <button onclick="closeModal()">取消</button>
+  `);
+}
+
+async function makeCall() {
+  const number = document.getElementById('callNumberInput')?.value?.trim();
+  if (!number) return;
+  closeModal();
+  addMsg('self', '📞 拨打：'+number, currentContactId||'system');
+
+  // 显示通话面板
+  const panel = document.getElementById('callPanel');
+  document.getElementById('callNumber').textContent = number;
+  document.getElementById('callContent').textContent = '正在接通...';
+  panel.classList.add('show');
+
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'call', params:{phone_number:number}});
+  showThinking(false);
+
+  if (res.success && res.data?.action_result) {
+    const r = res.data.action_result;
+    document.getElementById('callContent').textContent = r.response || '(通话结束)';
+    // 5秒后自动隐藏通话面板
+    setTimeout(() => { panel.classList.remove('show'); }, 5000);
+    handleActionResult(res.data);
+  }
+}
+
+function hangUp() {
+  document.getElementById('callPanel').classList.remove('show');
+}
+
+async function clickLink(linkId) {
+  addMsg('self', '🖱 点击了链接', currentContactId||'system');
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'click_link', params:{link_id:linkId}});
+  showThinking(false);
+  if (res.success && res.data?.action_result) {
+    const r = res.data.action_result;
+    showModal('🌐 '+ (r.link_text||'网页'), '<div style="max-height:350px;overflow-y:auto;white-space:pre-wrap;font-size:12px;line-height:1.8">'+ (r.response||'') +'</div>');
+    handleActionResult(res.data);
+  }
+}
+
+async function askFriendViaContact(msg) {
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'ask_friend', content:msg});
+  showThinking(false);
+  if (res.success && res.data?.action_result) {
+    const r = res.data.action_result;
+    addMsg('other', r.response, 'friend', r.friend_name||'小周');
+    handleActionResult(res.data);
+  }
+}
+
+async function callOfficialViaContact() {
+  const contact = contacts.find(c => c.id === currentContactId);
+  if (!contact) return;
+  const number = prompt('输入官方电话号码：', '010-62781234');
+  if (!number) return;
+  addMsg('self', '📞 拨打：'+number, currentContactId);
+
+  const panel = document.getElementById('callPanel');
+  document.getElementById('callNumber').textContent = number;
+  document.getElementById('callContent').textContent = '正在接通...';
+  panel.classList.add('show');
+
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'call', params:{phone_number:number}});
+  showThinking(false);
+  if (res.success && res.data?.action_result) {
+    document.getElementById('callContent').textContent = res.data.action_result.response||'';
+    setTimeout(() => panel.classList.remove('show'), 5000);
+    handleActionResult(res.data);
+  }
+}
+
+async function reportPolice() {
+  if (!confirm('确定要直接报警吗？')) return;
+  showThinking(true);
+  const res = await post('/game/student-action', {game_id:gameId, action_type:'report'});
+  showThinking(false);
+  if (res.data?.action_result?.phase === 'judgment') openJudgment();
+}
+
+function openJudgment() {
+  showModal('⚖ 最终判断', `
+    <p>请做出判断：</p>
+    <button class="btn-fraud" onclick="submitJudgment('fraud')">🔴 这是诈骗</button>
+    <button class="btn-legit" onclick="submitJudgment('legit')">🟢 不是诈骗</button>
+  `);
+}
+
+async function submitJudgment(choice) {
+  closeModal();
+  showThinking(true);
+  const res = await post('/game/judgment', {game_id:gameId, choice});
+  showThinking(false);
+  if (!res.success || !res.data) return;
+  const d = res.data;
+  const correct = d.judgment?.correct;
+  addMsg('system', `<b>${correct?'✅ 判断正确！':'❌ 判断错误！'}</b> 评分：${d.judgment?.score||0}/100（${d.judgment?.grade||'-'}）`);
+  if (d.judgment?.improvement_areas?.length) {
+    addMsg('system', '改进建议：<br>'+d.judgment.improvement_areas.map(i=>'· '+i).join('<br>'));
+  }
+  if (d.debrief?.fraudster_confession) {
+    const conf = d.debrief.fraudster_confession.replace(/\n/g,'<br>');
+    addMsg('system', '<b>诈骗分子自白：</b><br>'+conf);
+  }
+  if (d.debrief?.supervisor_debrief) {
+    showSupervisor(d.debrief.supervisor_debrief);
+  }
+  if (d.report) {
+    addMsg('system', '<b>📋 反诈报告：</b><br>'+d.report.replace(/\n/g,'<br>'));
+  }
+}
+
+// ==================== 督导 ====================
+function showSupervisor(text) {
+  const panel = document.getElementById('supervisorPanel');
+  // 简单的 Markdown 转换
+  let html = text
+    .replace(/###?\s*(.+)/g, '<h3>$1</h3>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+  document.getElementById('supervisorContent').innerHTML = html;
+  panel.classList.add('show');
+}
+
+function toggleSupervisor() {
+  document.getElementById('supervisorPanel').classList.toggle('show');
+}
+
+// ==================== UI ====================
+function showModal(title, content) {
+  document.getElementById('modalContent').innerHTML = `
+    <span class="modal-close" onclick="closeModal()">✕</span>
+    <h3>${title}</h3>${content}`;
+  document.getElementById('modalOverlay').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('show');
+}
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.className = 'env-toast'; t.textContent = '💡 '+msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4000);
+}
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='contacts'&&i===0)||(tab==='groups'&&i===1)));
+}
+// ==================== 启动 ====================
+loadScenarios();
+</script>
+</body>
+</html>
