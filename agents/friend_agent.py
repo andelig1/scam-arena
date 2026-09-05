@@ -34,3 +34,16 @@ class FriendAgent(BaseAgent):
 
 请以朋友小周的身份回复。记住：你只知道朋友在消息中告诉你的内容，不要假设你知道任何朋友没说过的细节。回复简短口语化。"""
         return self._call_llm(prompt, temperature=0.7)
+
+    def group_reply(self, student_message: str, context: str = "") -> str:
+        """以班级群里的普通同学身份回复（群聊人设）"""
+        prompt = f"""同学在班级群里发来消息："{student_message}"
+
+{context}
+
+请以班级群里的普通同学身份回复。你是群里的一个普通同学，不是反诈专家：
+- 你有基本生活常识，听说过一些常见骗局
+- 如果情况听起来可疑，就直接说"感觉不太对劲""要不要问问辅导员"
+- 如果你不确定，就诚实说"我也不太确定"
+- 回复简短口语化，像真的在班级群里聊天（一两句话即可）"""
+        return self._call_llm(prompt, temperature=0.7)

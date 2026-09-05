@@ -3,590 +3,517 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>QQ 校园反诈演练</title>
+<title>ScamArena 校园反诈演练</title>
 <style>
+/* ============ Windows 7 Aero 风格 ============ */
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:"Microsoft YaHei","PingFang SC",sans-serif;background:#1e1e2e;display:flex;justify-content:center;align-items:center;height:100vh;overflow:hidden}
-.qq-window{width:960px;height:640px;background:#f5f5f5;border-radius:8px;box-shadow:0 4px 24px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden}
-.qq-titlebar{background:#12b7f5;color:#fff;padding:6px 12px;display:flex;justify-content:space-between;align-items:center;font-size:13px;flex-shrink:0}
-.qq-titlebar .title{font-weight:bold}
-.qq-titlebar .info{font-size:11px;opacity:.9}
+html,body{height:100%}
+body{font-family:"Microsoft YaHei","SimSun",sans-serif;font-size:12px;overflow:hidden;
+  display:flex;justify-content:center;align-items:center;
+  /* Windows 7 默认壁纸（Harmony），图片加载失败时回退到 CSS 渐变模拟 */
+  background:url('img/win7-wallpaper.jpg') center/cover no-repeat fixed,
+    radial-gradient(ellipse 58% 38% at 50% 26%, rgba(150,220,200,.5) 0%, rgba(150,220,200,0) 70%),
+    radial-gradient(ellipse 42% 32% at 80% 60%, rgba(70,150,180,.32) 0%, rgba(70,150,180,0) 70%),
+    radial-gradient(ellipse 30% 26% at 16% 72%, rgba(60,130,160,.28) 0%, rgba(60,130,160,0) 70%),
+    linear-gradient(180deg, #10505c 0%, #0b3d48 50%, #062831 100%);}
+.icon{width:1em;height:1em;vertical-align:-0.125em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* 主窗口（QQ2009 风格：直角、深蓝灰边框、灰白面板；可拖动） */
+.qq-window{width:min(1000px,96vw);height:min(680px,94vh);background:#eef1f5;
+  border:1px solid #4773a6;border-radius:0;
+  box-shadow:0 8px 26px rgba(0,0,0,.5);
+  display:flex;flex-direction:column;overflow:hidden;
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+
+/* 标题栏（QQ2009 横向蓝色渐变 + 企鹅图标；可拖动） */
+.qq-titlebar{height:27px;background:linear-gradient(90deg,#7fb3e5 0%,#5d96d0 45%,#3b76b8 100%);
+  color:#fff;display:flex;align-items:center;padding:0 6px;flex-shrink:0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 1px 0 #2c5f9e;
+  cursor:move;user-select:none}
+.qq-penguin{width:17px;height:17px;flex-shrink:0;margin-right:5px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.3))}
+.win-btns{display:flex;gap:1px}
+.win-btn{width:16px;height:14px;background:linear-gradient(180deg,#f7f7f7,#e2e2e2);border:1px solid #7a7a7a;
+  border-radius:1px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#3a3a3a;
+  box-shadow:inset 0 1px 0 #fff}
+.win-btn:hover{background:linear-gradient(180deg,#cfe8ff,#9cc8ea);border-color:#3a7cb5}
+.win-btn.close:hover{background:linear-gradient(180deg,#f1908a,#d64545);border-color:#a33;color:#fff}
+.win-btn .icon{width:9px;height:9px}
+.qq-titlebar .title{font-weight:bold;font-size:12px;margin-left:6px;text-shadow:0 1px 1px rgba(0,0,0,.35);letter-spacing:1px}
+.title-right{margin-left:auto;display:flex;align-items:center;gap:8px}
+.qq-titlebar .info{font-size:11px;opacity:.95;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 .qq-body{display:flex;flex:1;overflow:hidden}
-/* 左侧联系人栏 */
-.contact-panel{width:190px;background:#e8e8ea;border-right:1px solid #d5d5d5;display:flex;flex-direction:column;flex-shrink:0}
-.contact-panel .tabs{display:flex;border-bottom:1px solid #d5d5d5}
-.contact-panel .tab{flex:1;text-align:center;padding:8px 0;font-size:12px;cursor:pointer;background:#e8e8ea;border:none;outline:none;color:#666}
-.contact-panel .tab.active{background:#f5f5f5;color:#12b7f5;border-bottom:2px solid #12b7f5;font-weight:bold}
+/* 左侧联系人栏（QQ2008 风格） */
+.contact-panel{width:180px;background:#f0f2f5;border-right:1px solid #c9d4e0;display:flex;flex-direction:column;flex-shrink:0}
+/* 我的资料区（头像+昵称+签名） */
+.me-area{display:flex;align-items:center;gap:8px;padding:9px 10px;background:linear-gradient(180deg,#fbfcfe,#eef2f7);border-bottom:1px solid #d5dde6}
+.me-area .me-avatar{width:38px;height:38px;border-radius:3px;background:linear-gradient(180deg,#6db3ea,#3d7fbf);display:flex;align-items:center;justify-content:center;flex-shrink:0;border:1px solid #2d6ca8}
+.me-area .me-name{font-size:12px;font-weight:bold;color:#2c3e50}
+.me-area .me-sig{font-size:10px;color:#9a9a9a;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:110px}
+/* 分组标题（QQ 好友分组） */
+.group-title{padding:5px 10px 3px;font-size:11px;color:#7a8a9a;background:#e8ecf1;border-bottom:1px solid #eef1f5;display:flex;justify-content:space-between;cursor:pointer;user-select:none}
+.group-title:hover{color:#2e7cc4}
+.contact-panel .tabs{display:flex;border-bottom:1px solid #c9d4e0;background:#e9eef4}
+.contact-panel .tab{flex:1;text-align:center;padding:7px 0;font-size:12px;cursor:pointer;background:transparent;border:none;outline:none;color:#4a4a4a}
+.contact-panel .tab:hover{color:#1f6cb0}
+.contact-panel .tab.active{background:#f4f6f9;color:#1f6cb0;border-bottom:2px solid #2e7cc4;font-weight:bold}
 .contact-list{flex:1;overflow-y:auto}
-.contact-item{padding:10px 12px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:13px;transition:background .15s}
-.contact-item:hover{background:#d5d5da}
-.contact-item.active{background:#cce4f7}
-.contact-item .avatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
-.avatar.fraudster{background:#ff6b6b;color:#fff}
-.avatar.official{background:#4ecdc4;color:#fff}
-.avatar.friend{background:#ffe66d;color:#333}
-.avatar.supervisor{background:#a29bfe;color:#fff}
+.contact-item{padding:8px 10px;cursor:pointer;display:flex;align-items:center;gap:8px;font-size:12px;transition:background .1s;border-bottom:1px solid #e8edf3}
+.contact-item:hover{background:#e3ecf5}
+.contact-item.active{background:#cfe4f7}
+.contact-item .avatar{width:32px;height:32px;border-radius:3px;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;
+  background:linear-gradient(180deg,rgba(255,255,255,.35),rgba(0,0,0,.12));font-size:15px}
+.avatar.fraudster{background:linear-gradient(180deg,#f08a7c,#d64545)}
+.avatar.official{background:linear-gradient(180deg,#5ec9bc,#2d9a8c)}
+.avatar.friend{background:linear-gradient(180deg,#f0c95c,#d9a62e)}
+.avatar.supervisor{background:linear-gradient(180deg,#9d8ad4,#7d5fb0)}
+.avatar.group{background:linear-gradient(180deg,#6db3ea,#3d7fbf)}
 .contact-item .contact-info{overflow:hidden;flex:1}
-.contact-item .contact-name{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.contact-item .contact-sub{font-size:10px;color:#999}
-.contact-item .badge{background:#ff4757;color:#fff;font-size:10px;padding:1px 6px;border-radius:8px;margin-left:auto;display:none}
+.contact-item .contact-name{font-size:12px;color:#333;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-item .contact-sub{font-size:10px;color:#9a9a9a}
 /* 聊天区 */
-.chat-area{flex:1;display:flex;flex-direction:column;background:#fff;min-width:0}
-.chat-header{padding:9px 14px;border-bottom:1px solid #eee;font-size:14px;font-weight:bold;background:#fafafa;display:flex;justify-content:space-between;align-items:center;flex-shrink:0}
-.chat-header .thinking{font-size:11px;color:#12b7f5;font-weight:normal;display:none}
-.chat-header .pressure-bar{font-size:11px;color:#ff6b6b;padding:2px 8px;background:#fff0f0;border-radius:4px;display:none}
-.chat-messages{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-/* 消息气泡 */
+.chat-area{flex:1;display:flex;flex-direction:column;background:#fff;min-width:0;position:relative}
+.chat-header{padding:7px 12px;border-bottom:1px solid #d5dde6;font-size:12px;font-weight:bold;background:linear-gradient(180deg,#fbfcfe,#f0f4f9);display:flex;justify-content:space-between;align-items:center;flex-shrink:0;color:#333}
+.thinking{font-size:11px;color:#2e7cc4;font-weight:normal;display:none}
+.thinking .dot{display:inline-block;width:4px;height:4px;border-radius:50%;background:#2e7cc4;margin-left:3px;animation:thinkBlink 1.2s infinite}
+.thinking .dot:nth-child(2){animation-delay:.2s}
+.thinking .dot:nth-child(3){animation-delay:.4s}
+@keyframes thinkBlink{0%,60%,100%{opacity:.2}30%{opacity:1}}
+.pressure-bar{font-size:11px;color:#c0392b;padding:2px 8px;background:#fdecea;border:1px solid #f0b9b2;border-radius:2px;display:none}
+.chat-messages{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fff}
 .msg-row{display:flex;flex-direction:column;max-width:80%}
 .msg-row.other{align-self:flex-start;align-items:flex-start}
 .msg-row.self{align-self:flex-end;align-items:flex-end}
 .msg-row.system{align-self:center;align-items:center;max-width:94%}
-.msg-bubble{padding:9px 13px;border-radius:10px;font-size:13px;line-height:1.7;word-break:break-word}
-.msg-row.other .msg-bubble{background:#f0f0f0;border-bottom-left-radius:2px}
-.msg-row.self .msg-bubble{background:#96d4f7;border-bottom-right-radius:2px}
-.msg-row.system .msg-bubble{background:#fffbe6;color:#777;font-size:11px;text-align:center}
-.msg-sender{font-size:10px;color:#999;margin-bottom:2px;padding:0 4px}
+.msg-bubble{padding:6px 10px;border-radius:1px;font-size:12px;line-height:1.7;word-break:break-word}
+.msg-row.other .msg-bubble{background:#f2f5f8;border:1px solid #cdd6e0}
+.msg-row.self .msg-bubble{background:#d5ebfa;border:1px solid #9cc8ea}
+.msg-row.system .msg-bubble{background:#fdf6d8;border:1px solid #e8d98a;color:#8a7a2a;font-size:11px;text-align:center}
+.msg-sender{font-size:10px;color:#9a9a9a;margin-bottom:2px;padding:0 4px}
 .msg-row.self .msg-sender{text-align:right}
-/* 链接按钮 */
-.link-btn{display:inline-block;margin:4px 2px;padding:7px 14px;background:#12b7f5;color:#fff;border-radius:6px;cursor:pointer;font-size:12px;border:none;transition:background .2s}
-.link-btn:hover{background:#0d9fd6}
+.group-pinned{padding:6px 10px;margin-bottom:4px;background:#eef4fb;border:1px dashed #4d94d8;border-radius:2px;font-size:11px;color:#2c5f8a;line-height:1.6}
+.link-btn{display:inline-block;margin:3px 2px;padding:5px 12px;background:linear-gradient(180deg,#6db3ea,#3d7fbf);color:#fff;border:1px solid #2d6ca8;border-radius:3px;cursor:pointer;font-size:12px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.link-btn:active{transform:translateY(1px)}
 /* 输入区 */
-.chat-input-area{border-top:1px solid #eee;padding:8px 12px;display:flex;gap:8px;align-items:flex-end;flex-shrink:0;background:#fafafa}
-.chat-input-area textarea{flex:1;height:50px;max-height:80px;border:1px solid #ddd;border-radius:6px;padding:8px 10px;font-size:13px;resize:none;outline:none;font-family:inherit}
-.chat-input-area textarea:focus{border-color:#12b7f5}
+.chat-input-area{border-top:1px solid #d5dde6;padding:8px 10px;display:flex;gap:8px;align-items:flex-end;flex-shrink:0;background:linear-gradient(180deg,#f7f9fc,#eef2f7)}
+.chat-input-area textarea{flex:1;height:48px;max-height:80px;border:1px solid #a9b7c6;border-radius:3px;padding:6px 8px;font-size:12px;resize:none;outline:none;font-family:inherit;background:#fff}
+.chat-input-area textarea:focus{border-color:#2e7cc4;box-shadow:0 0 3px rgba(46,124,196,.4)}
 .chat-input-area .action-btns{display:flex;gap:4px}
-.chat-input-area button{padding:6px 10px;border:none;border-radius:5px;cursor:pointer;font-size:12px;white-space:nowrap}
-.chat-input-area button:hover{opacity:.85}
-.btn-send{background:#12b7f5;color:#fff;font-weight:bold;padding:6px 16px!important}
-.btn-search{background:#ffd93d;color:#333}
-.btn-call{background:#6c5ce7;color:#fff}
-.btn-report{background:#ff6b6b;color:#fff;font-weight:bold}
-.btn-judge{background:#e17055;color:#fff;font-weight:bold}
+/* Win7 光泽按钮 */
+.btn-3d{background:linear-gradient(180deg,#ffffff 0%,#f0f0f0 45%,#e3e3e3 55%,#d5d5d5 100%);border:1px solid #9a9a9a;border-radius:3px;padding:5px 9px;font-size:12px;color:#333;cursor:pointer;display:inline-flex;align-items:center;gap:4px;white-space:nowrap;box-shadow:inset 0 1px 0 #fff}
+.btn-3d:hover{border-color:#3a7cb5}
+.btn-3d:active{background:linear-gradient(180deg,#d0d0d0,#eaeaea);transform:translateY(1px)}
+.btn-3d .icon{width:12px;height:12px}
+.btn-send{background:linear-gradient(180deg,#7cc0f0 0%,#4a9edb 50%,#3d8fd0 100%);color:#fff;border-color:#2d6ca8;font-weight:bold;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-send:hover{background:linear-gradient(180deg,#8fccf5,#4a9edb)}
+.btn-report{background:linear-gradient(180deg,#f08a7c,#d64545);color:#fff;border-color:#b8432f;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-judge{background:linear-gradient(180deg,#f0b37c,#d98a3d);color:#fff;border-color:#b86e2d;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
 /* 通话面板 */
-.call-panel{display:none;position:absolute;bottom:130px;left:220px;right:20px;background:#2c3e50;color:#fff;border-radius:8px;padding:14px 18px;z-index:10;animation:slideUp .3s}
+.call-panel{display:none;position:absolute;bottom:120px;left:20px;right:20px;background:linear-gradient(180deg,#33536e,#223a4e);color:#fff;border-radius:4px;padding:12px 16px;z-index:10;animation:slideUp .25s;box-shadow:0 4px 14px rgba(0,0,0,.4)}
 .call-panel.show{display:flex;align-items:center;gap:12px}
-.call-panel .call-status{font-size:11px;color:#aaa}
-.call-panel .call-number{font-size:14px;font-weight:bold}
+.call-panel .call-status{font-size:11px;color:#aac4d8;display:flex;align-items:center;gap:4px}
+.call-panel .call-number{font-size:13px;font-weight:bold}
 .call-panel .call-content{flex:1;font-size:12px;max-height:80px;overflow-y:auto}
-.call-panel .call-hangup{background:#e74c3c;color:#fff;border:none;padding:8px 16px;border-radius:4px;cursor:pointer;font-size:12px}
-@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:translateY(0);opacity:1}}
+.call-panel .call-hangup{background:linear-gradient(180deg,#f06a5e,#c0392b);color:#fff;border:1px solid #8e2a1e;padding:6px 14px;border-radius:3px;cursor:pointer;font-size:12px}
+@keyframes slideUp{from{transform:translateY(16px);opacity:0}to{transform:translateY(0);opacity:1}}
 /* 督导面板 */
-.supervisor-panel{border-top:2px solid #ffeaa7;padding:10px 14px;max-height:150px;overflow-y:auto;font-size:12px;line-height:1.8;background:#fef9e7;display:none;flex-shrink:0}
+.supervisor-panel{border-top:1px solid #e8d98a;padding:8px 12px;max-height:140px;overflow-y:auto;font-size:12px;line-height:1.8;background:#fdf9e3;display:none;flex-shrink:0}
 .supervisor-panel.show{display:block}
-.supervisor-panel .sup-header{font-weight:bold;color:#e17055;margin-bottom:6px;cursor:pointer;font-size:13px}
-.supervisor-panel h3{font-size:13px;color:#d63031;margin:4px 0}
-.supervisor-panel strong{color:#d63031}
+.supervisor-panel .sup-header{font-weight:bold;color:#b86e2d;margin-bottom:4px;cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px}
+.supervisor-panel h3{font-size:12px;color:#c0392b;margin:4px 0}
+.supervisor-panel strong{color:#c0392b}
 /* 场景选择 */
 .scene-select{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:10px;align-items:center;height:100%}
-.scene-select h2{font-size:20px;color:#333;margin-bottom:8px}
-.scene-card{width:85%;padding:14px 16px;border:2px solid #eee;border-radius:8px;cursor:pointer;transition:all .2s;font-size:13px;background:#fff}
-.scene-card:hover{border-color:#12b7f5;background:#f0f9ff}
-.scene-card .diff{color:#f39c12;font-size:11px}
-.scene-card small{color:#888}
-/* 弹窗 */
-.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);z-index:100;justify-content:center;align-items:center}
+.scene-select .scene-top{width:88%;display:flex;justify-content:space-between;align-items:center;margin-bottom:2px}
+.scene-select h2{font-size:18px;color:#1f5f9e;font-weight:bold;text-shadow:0 1px 0 #fff}
+.scene-card{width:88%;padding:12px 14px;border:1px solid #c8d4e0;border-radius:3px;cursor:pointer;transition:all .15s;font-size:12px;background:linear-gradient(180deg,#fff,#f6f9fc)}
+.scene-card:hover{border-color:#2e7cc4;background:linear-gradient(180deg,#f0f7fe,#e3eef9)}
+.scene-card .diff{color:#d99a1f;font-size:11px}
+.scene-card small{color:#8a8a8a}
+.scene-card .type-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}
+.type-dot.red{background:#d64545}
+.type-dot.green{background:#27ae60}
+.btn-history{background:linear-gradient(180deg,#6db3ea,#3d7fbf);color:#fff;border:1px solid #2d6ca8;border-radius:3px;padding:6px 12px;cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-history:active{transform:translateY(1px)}
+/* 弹窗（Win7 对话框） */
+.modal-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(30,50,70,.35);z-index:300;justify-content:center;align-items:center}
 .modal-overlay.show{display:flex}
-.modal-box{background:#fff;border-radius:10px;padding:24px;max-width:480px;width:90%;max-height:70vh;overflow-y:auto;font-size:13px;line-height:1.8}
-.modal-box h3{margin-bottom:10px;font-size:16px}
-.modal-box input{width:100%;padding:8px 10px;border:1px solid #ddd;border-radius:4px;margin:8px 0;font-size:13px}
-.modal-box button{margin:6px 4px;padding:7px 16px;border:none;border-radius:4px;cursor:pointer;font-size:13px}
-.modal-close{float:right;cursor:pointer;font-size:20px;color:#aaa;line-height:1}
-.btn-fraud{background:#ff6b6b;color:#fff}
-.btn-legit{background:#00b894;color:#fff}
+.modal-box{background:#f2f4f7;border:1px solid #1b4a74;border-radius:4px;padding:0;max-width:480px;width:90%;max-height:72vh;overflow-y:auto;font-size:12px;line-height:1.8;box-shadow:0 6px 22px rgba(0,0,0,.4)}
+.modal-box.wide{max-width:680px}
+.modal-box .modal-title{background:linear-gradient(180deg,#4f9fdd 0%,#2f74b8 10%,#2a6db0 45%,#20599a 100%);color:#fff;padding:6px 12px;font-size:12px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.modal-box .modal-body{padding:14px 16px}
+.modal-box input,.modal-box textarea{width:100%;padding:6px 8px;border:1px solid #a9b7c6;border-radius:3px;margin:6px 0;font-size:12px;font-family:inherit;background:#fff}
+.modal-box button{margin:6px 4px 0 0;padding:6px 14px;border:1px solid #8a8a8a;border-radius:3px;cursor:pointer;font-size:12px;background:linear-gradient(180deg,#fff,#e2e2e2);box-shadow:inset 0 1px 0 #fff}
+.modal-box button:active{transform:translateY(1px)}
+.modal-close{background:none!important;border:none!important;color:#fff;cursor:pointer;font-size:14px;padding:0!important;margin:0!important;line-height:1}
+.btn-fraud{background:linear-gradient(180deg,#f08a7c,#d64545)!important;color:#fff;border-color:#b8432f!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important}
+.btn-legit{background:linear-gradient(180deg,#7fd4a5,#3aa86a)!important;color:#fff;border-color:#2d8a55!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important}
+.btn-primary{background:linear-gradient(180deg,#7cc0f0,#3d8fd0)!important;color:#fff;border-color:#2d6ca8!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)!important}
+/* 历史对局 */
+.history-item{border:1px solid #cdd6e0;border-radius:3px;padding:8px 10px;margin-bottom:6px;cursor:pointer;transition:background .12s;background:#fff}
+.history-item:hover{background:#f0f7fe;border-color:#2e7cc4}
+.history-item .hi-title{font-size:12px;font-weight:bold;color:#333}
+.history-item .hi-meta{font-size:11px;color:#8a8a8a;margin-top:2px}
+.history-item .hi-score{float:right;font-size:13px;font-weight:bold;color:#d35400}
+.history-detail .hd-turn{border:1px solid #cdd6e0;border-left:3px solid #2e7cc4;border-radius:3px;padding:8px 10px;margin-bottom:6px;font-size:12px;background:#fff}
+.history-detail .hd-round{font-weight:bold;color:#2c5f8a}
+.history-detail .hd-label{color:#d35400;font-weight:bold}
+/* Agent 推理轨迹 */
+.traj-link{font-size:11px;color:#9a9a9a;cursor:pointer;text-decoration:underline}
+.traj-link:hover{color:#2e7cc4}
+.traj-box{max-height:45vh;overflow-y:auto;background:#1e2430;color:#c8d3e0;border-radius:3px;padding:10px;font-size:11px;line-height:1.8;font-family:Consolas,monospace;white-space:pre-wrap}
+.traj-round{color:#ffd97a;font-weight:bold;margin-top:6px}
+.traj-line{word-break:break-all}
+.traj-type{color:#6db3ea}
+.traj-ai{color:#c8d3e0}
+.traj-tool{color:#a29bfe}
+.traj-tool_result{color:#7fd4a5}
+/* 学习档案 */
+.learner-cards{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.learner-card{flex:1;min-width:90px;background:#fff;border:1px solid #cdd6e0;border-radius:3px;padding:10px;text-align:center}
+.lc-num{font-size:20px;font-weight:bold;color:#2e7cc4}
+.lc-label{font-size:10px;color:#888;margin-top:2px}
+/* 前后测 */
+.quiz-menu-item{display:flex;justify-content:space-between;align-items:center;border:1px solid #cdd6e0;border-radius:3px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:#fff}
+.quiz-menu-item:hover{border-color:#2e7cc4;background:#f0f7fe}
+.quiz-menu-item.locked{opacity:.55;cursor:not-allowed}
+.quiz-status{font-size:11px;padding:2px 8px;border-radius:8px}
+.quiz-status.done{background:#e2f7e6;color:#1e8449}
+.quiz-status.todo{background:#fdecea;color:#c0392b}
+.quiz-status.locked{background:#eee;color:#888}
+.quiz-option{border:1px solid #cdd6e0;border-radius:3px;padding:8px 10px;margin:5px 0;cursor:pointer;background:#fff}
+.quiz-option:hover{border-color:#2e7cc4}
+.quiz-option.selected{border-color:#2e7cc4;background:#e3eef9;font-weight:bold}
+.quiz-detail{border:1px solid #eee;border-radius:3px;padding:8px 10px;margin-bottom:6px;font-size:12px;background:#fff}
+.quiz-detail.right{border-left:3px solid #27ae60}
+.quiz-detail.wrong{border-left:3px solid #d64545}
+.skip-link{display:block;text-align:center;font-size:11px;color:#9a9a9a;cursor:pointer;margin-top:8px;text-decoration:underline}
+.skip-link:hover{color:#2e7cc4}
+/* 清空记录 */
+.clear-records{font-size:10px;color:#c0392b;cursor:pointer;text-decoration:underline;font-weight:normal}
+.clear-records:hover{color:#e74c3c}
+/* AI 总结报告 */
+.ai-report{background:#fff;border:1px solid #cdd6e0;border-left:3px solid #8e44ad;border-radius:3px;padding:10px 12px;font-size:12px;line-height:1.9;color:#333;white-space:normal;max-height:260px;overflow-y:auto}
+/* 图表悬浮提示 */
+.chart-tip{position:fixed;background:#333;color:#fff;font-size:11px;padding:5px 10px;border-radius:4px;pointer-events:none;z-index:900;display:none;white-space:nowrap}
+/* 评分问号（hover 显示评分标准） */
+.score-hint{display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#c8d4e0;color:#fff;font-size:10px;cursor:help;position:relative;margin-left:4px;vertical-align:middle}
+.score-tip{display:none;position:absolute;bottom:20px;left:50%;transform:translateX(-50%);width:260px;background:#333;color:#eee;font-size:11px;line-height:1.7;padding:8px 10px;border-radius:4px;z-index:300;text-align:left;white-space:normal;font-weight:normal}
+.score-tip::after{content:"";position:absolute;top:100%;left:50%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#333}
+.score-hint:hover .score-tip{display:block}
+/* 仿真钓鱼网页 */
+.fake-page{border:1px solid #d0d0d0;border-radius:3px;overflow:hidden;background:#fff}
+.fp-addr{background:#e8e8e8;padding:5px 8px;font-size:11px;color:#555;border-bottom:1px solid #d0d0d0;font-family:Consolas,monospace;display:flex;align-items:center;gap:5px}
+.fp-title{font-size:16px;font-weight:bold;color:#1f5f9e;text-align:center;padding:12px 0 4px}
+.fp-tip{font-size:11px;color:#8a8a8a;text-align:center;padding:0 12px}
+.fp-form{max-width:320px;margin:10px auto;padding:0 12px}
+.fp-field{margin-bottom:8px}
+.fp-field label{font-size:12px;color:#333;display:block;margin-bottom:3px}
+.fp-star{color:#d64545}
+.fp-field input{width:100%;padding:6px 8px;border:1px solid #b8b8b8;border-radius:2px;font-size:12px;font-family:inherit}
+/* 网页浏览（仿真） */
+.web-content{padding:8px 14px 14px;font-size:12px;line-height:1.8;color:#333}
+.fp-addr.addr-ok{color:#1e8449}
+.fp-addr.addr-bad{color:#c0392b}
+.fp-addr b{font-weight:normal;font-size:10px}
+/* 独立通话弹窗 */
+.call-box{display:flex;flex-direction:column;gap:6px}
+.call-head{background:linear-gradient(180deg,#33536e,#223a4e);color:#fff;padding:6px 10px;border-radius:3px;font-size:12px;display:flex;align-items:center;gap:6px}
+.call-msgs{height:220px;overflow-y:auto;background:#fff;border:1px solid #cdd6e0;border-radius:3px;padding:8px;display:flex;flex-direction:column;gap:6px}
+.call-msg{max-width:85%;padding:5px 9px;border-radius:2px;font-size:12px;line-height:1.6;word-break:break-word}
+.call-msg.me{align-self:flex-end;background:#cfe8ff;border:1px solid #9cc8ea}
+.call-msg.them{align-self:flex-start;background:#f2f5f8;border:1px solid #cdd6e0}
+.call-msg-sender{display:block;font-size:10px;color:#9a9a9a;margin-bottom:2px}
+.call-input-row{display:flex;gap:6px}
+.call-input-row input{flex:1;padding:6px 8px;border:1px solid #a9b7c6;border-radius:3px;font-size:12px;font-family:inherit;margin:0}
+/* 底部任务栏风格 */
+.qq-statusbar{height:22px;background:linear-gradient(180deg,#f7fafd,#e6ecf2);border-top:1px solid #c3cfdc;display:flex;align-items:center;padding:0 10px;font-size:11px;color:#5b6b7a;flex-shrink:0;gap:6px}
+.dot-online{width:8px;height:8px;border-radius:50%;background:#58d68d;border:1px solid #2d8a55;display:inline-block;box-shadow:0 0 4px rgba(88,214,141,.8)}
 /* Toast */
-.env-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 24px;border-radius:20px;font-size:12px;z-index:200;animation:toastAnim 4s ease forwards}
-@keyframes toastAnim{0%{opacity:0;transform:translateX(-50%) translateY(20px)}10%{opacity:1;transform:translateX(-50%) translateY(0)}70%{opacity:1}100%{opacity:0}}
+.env-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:linear-gradient(180deg,#4a5a6a,#2f3d4a);color:#fff;padding:8px 20px;border-radius:3px;font-size:12px;z-index:500;animation:toastAnim 4s ease forwards;display:flex;align-items:center;gap:6px;border:1px solid #1f2a33;box-shadow:0 3px 12px rgba(0,0,0,.4)}
+@keyframes toastAnim{0%{opacity:0;transform:translateX(-50%) translateY(16px)}10%{opacity:1;transform:translateX(-50%) translateY(0)}70%{opacity:1}100%{opacity:0}}
+/* ============ 页面右上角圆形主页按钮 ============ */
+.home-btn-fixed{position:fixed;top:12px;right:14px;z-index:550;width:32px;height:32px;border-radius:50%;
+  background:radial-gradient(circle at 30% 28%,#8fd0ff,#1f6cb0 70%);border:1px solid #0d4f8a;color:#fff;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.5)}
+.home-btn-fixed:hover{background:radial-gradient(circle at 30% 28%,#a8dcff,#2c7ec6 70%)}
+.home-btn-fixed .icon{width:16px;height:16px}
+/* ============ 抽屉（右侧滑出） ============ */
+.drawer-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(30,50,70,.4);z-index:150}
+.drawer-overlay.show{display:block}
+.drawer{position:fixed;top:0;right:0;width:300px;height:100%;background:linear-gradient(180deg,#f7f9fc,#e9eef4);border-left:1px solid #1b4a74;z-index:200;transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column;box-shadow:-4px 0 18px rgba(0,0,0,.35)}
+.drawer.open{transform:translateX(0)}
+.drawer-header{background:linear-gradient(180deg,#4f9fdd 0%,#2f74b8 10%,#2a6db0 45%,#20599a 100%);color:#fff;padding:8px 12px;font-size:13px;font-weight:bold;display:flex;justify-content:space-between;align-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.drawer-body{flex:1;overflow-y:auto;padding:12px}
+.drawer-section{margin-bottom:16px}
+.drawer-item-title{font-size:12px;font-weight:bold;color:#1f5f9e;margin-bottom:8px;display:flex;align-items:center;gap:6px;border-bottom:1px solid #cdd6e0;padding-bottom:6px}
+.drawer-item-title .icon{width:14px;height:14px;color:#2e7cc4}
+.drawer-section input{width:100%;padding:6px 8px;border:1px solid #a9b7c6;border-radius:3px;font-size:12px;background:#fff;font-family:inherit}
+.drawer-key-masked{background:#fff;border:1px solid #cdd6e0;border-radius:3px;padding:6px 8px;font-size:12px;color:#555;margin-bottom:6px;word-break:break-all;font-family:Consolas,monospace}
+.drawer-tip{font-size:10px;color:#9a9a9a;margin-top:4px}
+.drawer-records .history-item{background:#fff}
+.drawer-footer{border-top:1px solid #cdd6e0;padding:10px 12px;display:flex;justify-content:center;background:linear-gradient(180deg,#f7f9fc,#e9eef4)}
+.btn-danger-full{background:linear-gradient(180deg,#f08a7c,#d64545);color:#fff;border:1px solid #b8432f;border-radius:3px;padding:8px 12px;font-size:12px;cursor:pointer;width:100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.btn-danger-full:hover{background:linear-gradient(180deg,#f1908a,#e05545)}
+.btn-danger-full:active{transform:translateY(1px)}
+.btn-home{background:linear-gradient(180deg,#7cc0f0,#3d8fd0);color:#fff;border:1px solid #2d6ca8;border-radius:3px;padding:7px 20px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.btn-home:active{transform:translateY(1px)}
+.btn-home .icon{width:13px;height:13px}
+/* ============ 古早广告弹窗（多种样式，不自动关闭） ============ */
+#adContainer{position:fixed;bottom:0;left:0;right:0;pointer-events:none;z-index:400}
+.ad-pop{position:fixed;bottom:64px;pointer-events:auto;width:260px;background:#fff7c0;border:3px double #ff6a00;
+  padding:10px 10px 8px;font-size:12px;box-shadow:3px 3px 0 rgba(0,0,0,.35);display:flex;gap:10px;
+  opacity:0;transform:translateY(24px);transition:opacity .3s,transform .3s;animation:adBorderBlink .9s steps(2) infinite}
+.ad-pop.show{opacity:1;transform:none}
+.ad-pop.left{left:14px}
+.ad-pop.right{right:14px}
+@keyframes adBorderBlink{50%{border-color:#ffd200}}
+.ad-visual{position:relative;width:52px;height:52px;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.ad-sun{position:absolute;width:52px;height:52px;border-radius:50%;background:conic-gradient(#ffdd00,#ff7b00,#ffdd00,#ff7b00,#ffdd00);animation:adSpin 2.4s linear infinite;border:2px solid #fff}
+@keyframes adSpin{to{transform:rotate(360deg)}}
+.ad-char{position:relative;z-index:1;color:#c00000;font-weight:bold;font-size:22px;text-shadow:0 0 3px #fff;font-family:"SimSun",serif}
+.ad-iconbox{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.ad-iconbox .icon{width:24px;height:24px}
+.ad-body{flex:1;min-width:0}
+.ad-title{color:#e60000;font-weight:bold;font-size:14px;white-space:nowrap;overflow:hidden;animation:adMarquee 3.5s linear infinite;font-family:"SimHei",sans-serif}
+@keyframes adMarquee{0%{transform:translateX(100%)}100%{transform:translateX(-100%)}}
+.ad-text{color:#8a4b00;margin:4px 0;line-height:1.6}
+.ad-btn{background:linear-gradient(180deg,#ff9c33,#e05f00);color:#fff;border:1px solid #b33;border-radius:3px;padding:4px 14px;font-size:12px;cursor:pointer;font-weight:bold;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.ad-btn:active{transform:translateY(1px)}
+.ad-close{position:absolute;top:2px;right:2px;background:#ff6a00;color:#fff;border:1px solid #c33;border-radius:2px;width:18px;height:16px;cursor:pointer;font-size:10px;line-height:1;display:flex;align-items:center;justify-content:center}
+.ad-close .icon{width:9px;height:9px}
+/* 广告图（搞笑梗图，加载失败自动隐藏） */
+.ad-img{width:52px;height:52px;object-fit:contain;flex-shrink:0;background:#fff;border:2px solid #fff;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.ad-body{cursor:pointer}
+.ad-body:active .ad-title{opacity:.7}
+/* 样式变体 */
+.ad-yellow{background:#fff7c0}
+.ad-red{background:linear-gradient(180deg,#ffe3e0,#ffc9c4);border-color:#d64545}
+.ad-red .ad-title{color:#c02424}
+.ad-green{background:linear-gradient(180deg,#e4f8e8,#c9efd3);border-color:#27ae60}
+.ad-green .ad-title{color:#1e8449}
+.ad-blue{background:linear-gradient(180deg,#e2f0ff,#c8e1fa);border-color:#2e7cc4}
+.ad-blue .ad-title{color:#1f5f9e}
+.ad-gold{background:linear-gradient(180deg,#fff3c4,#ffe9a0);border-color:#d99a1f}
+.ad-gold .ad-title{color:#b7791f}
+/* 大小变体 */
+.ad-wide{width:320px}
+.ad-tall{width:230px}
+.ad-big{width:340px;padding:14px}
+.ad-big .ad-visual{width:64px;height:64px}
+.ad-big .ad-sun{width:64px;height:64px}
+.ad-big .ad-char{font-size:28px}
+.ad-big .ad-iconbox{width:56px;height:56px}
+.ad-big .ad-iconbox .icon{width:30px;height:30px}
+.ad-big .ad-title{font-size:16px}
+.ad-big .ad-text{font-size:13px}
+.ad-mini{width:220px;height:36px;padding:4px 10px;align-items:center;gap:8px;border-width:2px}
+.ad-mini .ad-visual{width:24px;height:24px}
+.ad-mini .ad-sun{width:24px;height:24px}
+.ad-mini .ad-char{font-size:11px}
+.ad-mini .ad-iconbox{width:22px;height:22px;border-width:1px}
+.ad-mini .ad-iconbox .icon{width:12px;height:12px}
+.ad-mini .ad-title{animation:none;transform:none;font-size:12px}
+.ad-mini .ad-text,.ad-mini .ad-btn{display:none}
+/* 滚动条 */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#b9c6d4;border-radius:5px;border:2px solid transparent;background-clip:content-box}
+::-webkit-scrollbar-thumb:hover{background:#9db0c4;background-clip:content-box}
+::-webkit-scrollbar-track{background:transparent}
+/* 响应式 */
+@media (max-width:640px){
+  .contact-panel{width:130px}
+  .contact-item .contact-sub{display:none}
+  .qq-titlebar .info{max-width:110px}
+  .drawer{width:82vw}
+}
+/* ============ 动态效果（纯 CSS/Canvas，尊重 prefers-reduced-motion） ============ */
+.qq-window{z-index:1;animation:winPop .3s ease-out}
+@keyframes winPop{from{transform:translate(-50%,-50%) scale(.965);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.msg-row{animation:msgIn .22s ease-out}
+@keyframes msgIn{from{transform:translateY(5px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-overlay.show .modal-box{animation:modalIn .22s ease-out}
+@keyframes modalIn{from{transform:scale(.94);opacity:0}to{transform:scale(1);opacity:1}}
+.qq-titlebar .title{animation:titleGlitch 9s infinite}
+@keyframes titleGlitch{0%,91%,100%{transform:none;text-shadow:0 1px 1px rgba(0,0,0,.35)}92%{transform:translateX(-2px);text-shadow:2px 0 #ff66aa,-2px 0 #66ccff}94%{transform:translateX(2px);text-shadow:-2px 0 #ff66aa,2px 0 #66ccff}96%{transform:none}}
+.ad-pop.show{animation:adWobble .35s ease-out,adBorderBlink .9s steps(2) infinite}
+@keyframes adWobble{0%{transform:rotate(-2deg) scale(.97)}30%{transform:rotate(2deg)}60%{transform:rotate(-1.5deg)}100%{transform:rotate(0) scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .qq-window,.msg-row,.modal-overlay.show .modal-box,.ad-pop.show{animation:none}
+  .qq-titlebar .title{animation:none}
+}
 </style>
 </head>
 <body>
-<div class="qq-window" id="app" style="position:relative">
+
+<!-- ============ SVG 图标库（内联，零依赖） ============ -->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <symbol id="i-menu" viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><line x1="16" y1="7" x2="18.5" y2="9.5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
+  <symbol id="i-judge" viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="21"/><line x1="4" y1="8" x2="20" y2="8"/><path d="M4 8l-2 6a2.5 2.5 0 0 0 5 0L4 8z"/><path d="M20 8l-2 6a2.5 2.5 0 0 0 5 0l-3-6z"/><line x1="7" y1="21" x2="17" y2="21"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-building" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="1"/><line x1="9" y1="7" x2="15" y2="7"/><line x1="9" y1="11" x2="15" y2="11"/><line x1="9" y1="15" x2="12" y2="15"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+  <symbol id="i-star-o" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21.02 12 17.77 5.82 21.02 7 14.14l-5-4.87 6.91-1.01z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+  <symbol id="i-min" viewBox="0 0 24 24"><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+  <symbol id="i-max" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+  <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="6.5" x2="12" y2="17.5"/><path d="M8.5 10.5h7"/><path d="M8.5 13.5h7"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v6a5 5 0 0 1-10 0V4z"/><line x1="7" y1="8" x2="3.5" y2="8"/><line x1="17" y1="8" x2="20.5" y2="8"/><line x1="12" y1="15" x2="12" y2="19"/><line x1="8" y1="21" x2="16" y2="21"/></symbol>
+  <symbol id="i-pc" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="12" rx="1.5"/><line x1="8" y1="20" x2="16" y2="20"/><line x1="12" y1="16" x2="12" y2="20"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="1"/><line x1="12" y1="8" x2="12" y2="20"/><path d="M12 8c-2.5 0-4.5-1-4.5-2.5S9.5 3 12 4.5C14.5 3 16.5 4 16.5 5.5S14.5 8 12 8z"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><line x1="5" y1="20" x2="5" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="19" y1="20" x2="19" y2="14"/><line x1="3" y1="20" x2="21" y2="20"/></symbol>
+</svg>
+
+<!-- 页面右上角圆形主页按钮（三杠） -->
+<button class="home-btn-fixed" id="homeBtn" onclick="openDrawer()" title="主页">
+  <svg class="icon"><use href="#i-menu"/></svg>
+</button>
+
+<div class="qq-window" id="app">
+  <!-- 标题栏（QQ2009 风格） -->
   <div class="qq-titlebar">
-    <span class="title">QQ 校园反诈演练</span>
-    <span class="info" id="scenarioInfo"></span>
+    <div class="win-btns">
+      <span class="win-btn" title="最小化"><svg class="icon"><use href="#i-min"/></svg></span>
+      <span class="win-btn" title="最大化"><svg class="icon"><use href="#i-max"/></svg></span>
+      <span class="win-btn close" title="关闭" onclick="closeWin()"><svg class="icon"><use href="#i-x"/></svg></span>
+    </div>
+    <svg class="qq-penguin" viewBox="0 0 24 24" aria-hidden="true">
+      <ellipse cx="12" cy="14.5" rx="7.5" ry="8.5" fill="#2c3e50"/>
+      <ellipse cx="12" cy="16" rx="4.5" ry="5.5" fill="#f5f7fa"/>
+      <circle cx="9" cy="9.5" r="1.3" fill="#fff"/><circle cx="15" cy="9.5" r="1.3" fill="#fff"/>
+      <circle cx="9" cy="9.5" r="0.6" fill="#111"/><circle cx="15" cy="9.5" r="0.6" fill="#111"/>
+      <path d="M11 10l1 1.4 1-1.4" stroke="#f39c12" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path d="M9.5 22l1.2-1.8h2.6L14.5 22" fill="#f39c12"/>
+      <ellipse cx="7.8" cy="22.6" rx="1.9" ry="1" fill="#f39c12"/>
+      <ellipse cx="16.2" cy="22.6" rx="1.9" ry="1" fill="#f39c12"/>
+    </svg>
+    <span class="title">ScamArena 校园反诈演练</span>
+    <div class="title-right">
+      <span class="info" id="scenarioInfo"></span>
+    </div>
   </div>
+
   <div class="qq-body">
     <!-- 左侧联系人 -->
     <div class="contact-panel">
-      <div class="tabs"><button class="tab active" onclick="switchTab('contacts')">联系人</button><button class="tab" onclick="switchTab('groups')">群聊</button></div>
+      <div class="me-area">
+        <div class="me-avatar"><svg class="qq-penguin" viewBox="0 0 24 24" style="width:24px;height:24px">
+          <ellipse cx="12" cy="14.5" rx="7.5" ry="8.5" fill="#fff" opacity=".25"/>
+          <ellipse cx="12" cy="16" rx="4.5" ry="5.5" fill="#eef4fb"/>
+          <circle cx="9" cy="9.5" r="1.3" fill="#fff"/><circle cx="15" cy="9.5" r="1.3" fill="#fff"/>
+          <circle cx="9" cy="9.5" r="0.6" fill="#111"/><circle cx="15" cy="9.5" r="0.6" fill="#111"/>
+          <path d="M11 10l1 1.4 1-1.4" stroke="#f39c12" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+        </svg></div>
+        <div>
+          <div class="me-name">反诈训练生</div>
+          <div class="me-sig">提高警惕，守护钱包</div>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab active" id="tabContacts" onclick="switchTab('contacts')">联系人</button>
+        <button class="tab" id="tabGroups" onclick="switchTab('groups')">群聊</button>
+      </div>
       <div class="contact-list" id="contactList"></div>
     </div>
     <!-- 聊天区 -->
-    <div class="chat-area" id="chatArea" style="position:relative">
-      <!-- 场景选择 -->
+    <div class="chat-area" id="chatArea">
       <div class="scene-select" id="sceneSelect"></div>
-      <!-- 聊天头部 -->
       <div class="chat-header" id="chatHeader" style="display:none">
         <span id="chatTitle">选择一个联系人</span>
-        <span class="thinking" id="thinkingIndicator">💭 对方正在输入...</span>
-        <span class="pressure-bar" id="pressureBar">⏰ 时间压力</span>
+        <span class="thinking" id="thinkingIndicator"><span id="thinkText">对方正在输入</span><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>
+        <span class="pressure-bar" id="pressureBar"><svg class="icon" style="width:11px;height:11px"><use href="#i-clock"/></svg> <span id="pressureText">时间压力</span></span>
       </div>
-      <!-- 消息区 -->
       <div class="chat-messages" id="chatMessages"></div>
-      <!-- 通话面板 -->
-      <div class="call-panel" id="callPanel">
-        <div>
-          <div class="call-status">📞 通话中</div>
-          <div class="call-number" id="callNumber"></div>
-        </div>
-        <div class="call-content" id="callContent"></div>
-        <button class="call-hangup" onclick="hangUp()">挂断</button>
-      </div>
-      <!-- 督导面板 -->
       <div class="supervisor-panel" id="supervisorPanel">
-        <div class="sup-header" onclick="toggleSupervisor()">🛡 反诈督导分析 ▾</div>
+        <div class="sup-header" onclick="toggleSupervisor()"><svg class="icon" style="width:13px;height:13px"><use href="#i-shield"/></svg> 反诈督导分析 ▾</div>
         <div id="supervisorContent"></div>
       </div>
-      <!-- 输入 -->
       <div class="chat-input-area" id="chatInput" style="display:none">
         <textarea id="msgInput" placeholder="输入消息..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();doSend()}"></textarea>
-        <button class="btn-send" onclick="doSend()">发送</button>
+        <button class="btn-3d btn-send" onclick="doSend()"><svg class="icon"><use href="#i-send"/></svg>发送</button>
         <div class="action-btns">
-          <button class="btn-search" onclick="openSearch()" title="搜索验证">🔍</button>
-          <button class="btn-call" onclick="openCallDialog()" title="拨打电话">📞</button>
-          <button class="btn-report" onclick="reportPolice()" title="报警">🚨</button>
-          <button class="btn-judge" onclick="openJudgment()">做判断</button>
+          <button class="btn-3d" onclick="openSearch()" title="搜索验证"><svg class="icon"><use href="#i-search"/></svg>搜索</button>
+          <button class="btn-3d" onclick="openCallDialog()" title="拨打电话"><svg class="icon"><use href="#i-phone"/></svg>电话</button>
+          <button class="btn-3d" onclick="openWebDialog()" title="访问网站查证"><svg class="icon"><use href="#i-globe"/></svg>网站</button>
+          <button class="btn-3d btn-report" onclick="reportPolice()" title="报警"><svg class="icon"><use href="#i-alert"/></svg>报警</button>
+          <button class="btn-3d btn-judge" onclick="openJudgment()"><svg class="icon"><use href="#i-judge"/></svg>判断</button>
         </div>
       </div>
     </div>
   </div>
+
+  <!-- 底部任务栏风格状态栏 -->
+  <div class="qq-statusbar">
+    <span class="dot-online"></span>
+    <span>在线 <b id="onlineCount">3</b> 人 · QQ2008 校园反诈版</span>
+    <span style="margin-left:auto">安全模式 · <span id="statusInfo">请选择场景开始训练</span></span>
+  </div>
 </div>
-<!-- 弹窗 -->
-<div class="modal-overlay" id="modalOverlay"><div class="modal-box" id="modalContent"></div></div>
 
-<script>
-// ==================== 全局状态 ====================
-const API = '/api';
-let gameId = '';
-let contacts = [];           // 所有联系人
-let chatLogs = {};           // {contactId: [messages]}
-let currentContactId = null;
-let registeredLinks = [];    // 已注册的钓鱼链接
-let linkButtons = [];
-let isProcessing = false;
-
-// ==================== API ====================
-async function post(url, data={}){
-  const r = await fetch(API+url, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  return r.json();
-}
-
-// ==================== 场景选择 ====================
-async function loadScenarios() {
-  const res = await (await fetch(API+'/scenarios')).json();
-  const data = res.data || [];
-  const el = document.getElementById('sceneSelect');
-  el.innerHTML = '<h2>选择训练场景</h2>' + data.map((s,i) => `
-    <div class="scene-card" onclick="startGame('${s.id}')" style="cursor:pointer">
-      <strong>${s.type} ${s.name}</strong>&nbsp;
-      <span class="diff">${'★'.repeat(s.difficulty)}${'☆'.repeat(5-s.difficulty)}</span>
-      <br><small>${s.description}</small>
-      ${s.fraudster_count>0?`<br><small>诈骗角色：${s.fraudster_count}人</small>`:''}
+<!-- ============ 抽屉 ============ -->
+<div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+<div class="drawer" id="drawer">
+  <div class="drawer-header">
+    <span>设置</span>
+    <button class="modal-close" onclick="closeDrawer()"><svg class="icon" style="width:12px;height:12px"><use href="#i-x"/></svg></button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-section">
+      <div class="drawer-item-title"><svg class="icon"><use href="#i-key"/></svg> 我的 API Key</div>
+      <p class="drawer-key-masked" id="apiKeyMasked">加载中...</p>
+      <input id="apiKeyInput" type="text" placeholder="输入新 Key 以替换" autocomplete="off">
+      <button class="btn-3d btn-primary" onclick="saveApiKey()">保存新 Key</button>
+      <p class="drawer-tip">当前 Key 已隐藏；保存后新对局生效</p>
     </div>
-  `).join('');
-  el.style.display = 'flex';
-}
+    <div class="drawer-section drawer-records">
+      <div class="drawer-item-title" style="justify-content:space-between">
+        <span style="display:flex;align-items:center;gap:6px"><svg class="icon"><use href="#i-clock"/></svg> 我的对局记录</span>
+        <a class="clear-records" onclick="clearGameRecords()" title="清空全部对局记录">清空记录</a>
+      </div>
+      <div id="drawerRecordsList"><p style="color:#9a9a9a">加载中...</p></div>
+      <div style="text-align:center;margin-top:8px">
+        <button class="btn-3d" onclick="openLearnerProfile()"><svg class="icon"><use href="#i-chart"/></svg> 我的学习档案</button>
+      </div>
+    </div>
+  </div>
+  <div class="drawer-footer" style="flex-direction:column;gap:8px">
+    <button class="btn-danger-full" onclick="clearAllData()">清空个人记录（对局 / 前后测 / AI 报告 / API Key）</button>
+    <button class="btn-home" onclick="backToHome()"><svg class="icon"><use href="#i-home"/></svg> 返回主页</button>
+  </div>
+</div>
 
-// ==================== 开始游戏 ====================
-async function startGame(scenarioId) {
-  document.getElementById('sceneSelect').style.display = 'none';
-  document.getElementById('chatHeader').style.display = 'flex';
-  document.getElementById('chatInput').style.display = 'flex';
-  chatLogs = {};
-  contacts = [];
-  linkButtons = [];
+<!-- 弹窗（点击遮罩关闭；层级在抽屉之上，可与抽屉分别操作） -->
+<div class="modal-overlay" id="modalOverlay" onclick="if(event.target===this)closeModal()">
+  <div class="modal-box" id="modalContent">
+    <div class="modal-title"><span id="modalTitle"></span><span class="modal-close" onclick="closeModal()"><svg class="icon" style="width:12px;height:12px"><use href="#i-x"/></svg></span></div>
+    <div class="modal-body" id="modalBody"></div>
+  </div>
+</div>
 
-  const res = await post('/game/init', {scenario_id: scenarioId});
-  if (!res.success) { alert(res.error); return; }
-  const d = res.data;
-  gameId = d.game_id;
-  document.getElementById('scenarioInfo').textContent = '| '+d.scenario.name;
+<!-- 广告容器 -->
+<div id="adContainer"></div>
 
-  // 加载联系人
-  const cres = await (await fetch(API+'/game/contacts/'+gameId)).json();
-  contacts = (cres.data||[]).map(c => {
-    chatLogs[c.id] = [];
-    return c;
-  });
-  renderContacts();
-
-  // 系统消息
-  addMsg('system', '📖 '+d.intro_story);
-  addMsg('system','提示：你可以在左侧切换联系人，使用下方工具栏进行调查。遇到可疑情况可以拨打110或点击🚨报警。');
-
-  // 开始第一轮
-  await startNewRound();
-}
-
-// ==================== 联系人 ====================
-function renderContacts() {
-  const el = document.getElementById('contactList');
-  el.innerHTML = contacts.map(c => {
-    let icon = c.type==='fraudster'?'👮':c.type==='official'?'🏫':c.type==='friend'?'👤':'🛡';
-    return `<div class="contact-item${currentContactId===c.id?' active':''}" onclick="selectContact('${c.id}')">
-      <div class="avatar ${c.type}">${icon}</div>
-      <div class="contact-info"><div class="contact-name">${c.name}</div><div class="contact-sub">${c.type==='fraudster'?'诈骗方':c.type==='official'?'官方机构':c.type==='friend'?'好友':'群聊'}</div></div>
-    </div>`;
-  }).join('');
-}
-
-function selectContact(id) {
-  currentContactId = id;
-  renderContacts();
-  const c = contacts.find(x => x.id === id);
-  if (!c) return;
-  document.getElementById('chatTitle').textContent = (c.type==='fraudster'?'🚨 ':'') + c.name;
-  renderChatForContact(id);
-  // 如果是朋友，输入框提示不同
-  document.getElementById('msgInput').placeholder = c.type==='friend' ? '给朋友发消息...' : '输入消息...';
-}
-
-function renderChatForContact(id) {
-  const msgs = document.getElementById('chatMessages');
-  const log = chatLogs[id] || [];
-  msgs.innerHTML = log.map(m => renderOneMsg(m)).join('');
-  msgs.scrollTop = msgs.scrollHeight;
-}
-
-function renderOneMsg(m) {
-  if (m.type==='system') return `<div class="msg-row system"><div class="msg-bubble">${m.text}</div></div>`;
-  if (m.type==='self') return `<div class="msg-row self"><div class="msg-sender">😎 你</div><div class="msg-bubble">${m.text}${m.links||''}</div></div>`;
-  if (m.type==='other') return `<div class="msg-row other"><div class="msg-sender">${m.sender||''}</div><div class="msg-bubble">${m.text}${m.links||''}</div></div>`;
-  return '';
-}
-
-function addMsg(type, text, contactId, senderName, linksHtml) {
-  contactId = contactId || currentContactId || 'system';
-  if (!chatLogs[contactId]) chatLogs[contactId] = [];
-  chatLogs[contactId].push({type, text, sender:senderName, links:linksHtml||''});
-  if (contactId === currentContactId || type === 'system') {
-    const msgs = document.getElementById('chatMessages');
-    msgs.innerHTML += renderOneMsg({type, text, sender:senderName, links:linksHtml||''});
-    msgs.scrollTop = msgs.scrollHeight;
-  }
-}
-
-// ==================== SSE 轮次 ====================
-async function startNewRound() {
-  if (isProcessing) return;
-  isProcessing = true;
-  showThinking(true);
-
-  try {
-    const resp = await fetch(API+'/game/round-stream', {
-      method:'POST',headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({game_id: gameId})
-    });
-    const reader = resp.body.getReader();
-    const decoder = new TextDecoder();
-    let buffer = '', lastEvent = '';
-
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, {stream: true});
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.startsWith('event: ')) { lastEvent = line.slice(7).trim(); continue; }
-        if (!line.startsWith('data: ')) continue;
-        try {
-          const data = JSON.parse(line.slice(6));
-          handleSSE(lastEvent, data);
-        } catch(e) {}
-      }
-    }
-  } catch(e) { console.error('SSE error:', e); }
-  showThinking(false);
-  isProcessing = false;
-}
-
-function handleSSE(eventType, data) {
-  if (!data) return;
-
-  if (eventType === 'fraudster_action' || (data.fraudster_role && data.message)) {
-    showThinking(false);
-    const fid = data.fraudster_id;
-    const name = data.fraudster_role;
-    const msg = data.message || '';
-    // 过滤思考内容
-    const cleanMsg = cleanThinking(msg);
-
-    linkButtons = data.link_buttons || [];
-    let linksHtml = linkButtons.map(l =>
-      `<button class="link-btn" onclick="clickLink('${l.link_id}')">🔗 ${l.link_text}</button>`
-    ).join(' ');
-
-    addMsg('other', cleanMsg, fid, name, linksHtml);
-    if (data.pressure?.active) {
-      document.getElementById('pressureBar').style.display = 'inline';
-    }
-    // 默认切换到发言的诈骗分子
-    if (fid && contacts.find(c => c.id === fid)) {
-      selectContact(fid);
-    }
-    document.getElementById('msgInput').focus();
-  }
-}
-
-function cleanThinking(msg) {
-  if (!msg) return '';
-  // 移除工具调用输出（如 "钓鱼链接已注册：link_id=..."）
-  msg = msg.replace(/^[^\n]*已注册[：:][^\n]*\n?/gm, '');
-  msg = msg.replace(/^[^\n]*link_id[^\n]*\n?/gm, '');
-  msg = msg.replace(/^[^\n]*学生点击后将[^\n]*\n?/gm, '');
-  // 移除思考前缀
-  const patterns = [
-    /^(好的[，,]\s*)/, /^(现在我将?[^。]*[。])/, /^(让我[^。]*[。])/,
-    /^(我需要[^。]*[。])/, /^(首先[，,]\s*)/, /^(根据[^。]*[。])/,
-    /^(已经[^。]*[。])/, /^(准备[^。]*[。])/, /^(我的消息[^。]*[。])/,
-    /^(消息已经[^。]*[。])/, /^(已生成[^。]*[。])/,
-  ];
-  for (const p of patterns) {
-    msg = msg.replace(p, '');
-  }
-  return msg.trim();
-}
-
-function showThinking(show) {
-  document.getElementById('thinkingIndicator').style.display = show ? 'inline' : 'none';
-}
-
-// ==================== 发送消息 ====================
-async function doSend() {
-  const input = document.getElementById('msgInput');
-  const msg = input.value.trim();
-  if (!msg || !currentContactId) return;
-  input.value = '';
-
-  const contact = contacts.find(c => c.id === currentContactId);
-  if (!contact) return;
-
-  addMsg('self', msg, currentContactId);
-
-  if (contact.type === 'friend') {
-    // 咨询朋友
-    await askFriendViaContact(msg);
-  } else if (contact.type === 'official') {
-    // 拨打官方电话
-    await callOfficialViaContact();
-  } else if (contact.type === 'fraudster') {
-    // 回复诈骗分子
-    await replyToFraudster(msg);
-  }
-}
-
-async function replyToFraudster(msg) {
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id: gameId, action_type:'reply', content:msg});
-  showThinking(false);
-  if (!res.success) return;
-  handleActionResult(res.data);
-  // 获取最新链接
-  await refreshLinks();
-  // 开始新一轮
-  await startNewRound();
-}
-
-async function refreshLinks() {
-  // 从游戏状态获取链接（简化处理：每次交互后重置已显示链接）
-  try {
-    const r = await (await fetch(API+'/game/state/'+gameId)).json();
-    // links 已通过 SSE 更新
-  } catch(e) {}
-}
-
-function handleActionResult(data) {
-  if (!data) return;
-  if (data.supervisor_analysis) {
-    showSupervisor(data.supervisor_analysis);
-  }
-  if (data.environment_event) {
-    showToast(data.environment_event.content);
-  }
-  if (data.state?.pressure_active) {
-    document.getElementById('pressureBar').style.display = 'inline';
-  } else {
-    document.getElementById('pressureBar').style.display = 'none';
-  }
-}
-
-// ==================== 工具操作 ====================
-async function openSearch() {
-  const query = prompt('输入搜索关键词（如：XX大学财务处电话）：');
-  if (!query) return;
-  addMsg('self', '🔍 搜索：'+query, currentContactId||'system');
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'search', content:query});
-  showThinking(false);
-  if (res.success && res.data?.action_result?.results) {
-    addMsg('system', '<b>🔍 搜索结果：</b><br>'+res.data.action_result.results.replace(/\n/g,'<br>'));
-    handleActionResult(res.data);
-  }
-}
-
-function openCallDialog() {
-  showModal('📞 拨打电话', `
-    <p>输入要拨打的电话号码：</p>
-    <input id="callNumberInput" placeholder="如：110 或 010-62781234" autofocus>
-    <p style="font-size:11px;color:#999;margin-top:4px">提示：拨打110是报警，拨打官方号码可以核实信息</p>
-    <button onclick="makeCall()" style="background:#6c5ce7;color:#fff">📞 拨打</button>
-    <button onclick="closeModal()">取消</button>
-  `);
-}
-
-async function makeCall() {
-  const number = document.getElementById('callNumberInput')?.value?.trim();
-  if (!number) return;
-  closeModal();
-  addMsg('self', '📞 拨打：'+number, currentContactId||'system');
-
-  // 显示通话面板
-  const panel = document.getElementById('callPanel');
-  document.getElementById('callNumber').textContent = number;
-  document.getElementById('callContent').textContent = '正在接通...';
-  panel.classList.add('show');
-
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'call', params:{phone_number:number}});
-  showThinking(false);
-
-  if (res.success && res.data?.action_result) {
-    const r = res.data.action_result;
-    document.getElementById('callContent').textContent = r.response || '(通话结束)';
-    // 5秒后自动隐藏通话面板
-    setTimeout(() => { panel.classList.remove('show'); }, 5000);
-    handleActionResult(res.data);
-  }
-}
-
-function hangUp() {
-  document.getElementById('callPanel').classList.remove('show');
-}
-
-async function clickLink(linkId) {
-  addMsg('self', '🖱 点击了链接', currentContactId||'system');
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'click_link', params:{link_id:linkId}});
-  showThinking(false);
-  if (res.success && res.data?.action_result) {
-    const r = res.data.action_result;
-    showModal('🌐 '+ (r.link_text||'网页'), '<div style="max-height:350px;overflow-y:auto;white-space:pre-wrap;font-size:12px;line-height:1.8">'+ (r.response||'') +'</div>');
-    handleActionResult(res.data);
-  }
-}
-
-async function askFriendViaContact(msg) {
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'ask_friend', content:msg});
-  showThinking(false);
-  if (res.success && res.data?.action_result) {
-    const r = res.data.action_result;
-    addMsg('other', r.response, 'friend', r.friend_name||'小周');
-    handleActionResult(res.data);
-  }
-}
-
-async function callOfficialViaContact() {
-  const contact = contacts.find(c => c.id === currentContactId);
-  if (!contact) return;
-  const number = prompt('输入官方电话号码：', '010-62781234');
-  if (!number) return;
-  addMsg('self', '📞 拨打：'+number, currentContactId);
-
-  const panel = document.getElementById('callPanel');
-  document.getElementById('callNumber').textContent = number;
-  document.getElementById('callContent').textContent = '正在接通...';
-  panel.classList.add('show');
-
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'call', params:{phone_number:number}});
-  showThinking(false);
-  if (res.success && res.data?.action_result) {
-    document.getElementById('callContent').textContent = res.data.action_result.response||'';
-    setTimeout(() => panel.classList.remove('show'), 5000);
-    handleActionResult(res.data);
-  }
-}
-
-async function reportPolice() {
-  if (!confirm('确定要直接报警吗？')) return;
-  showThinking(true);
-  const res = await post('/game/student-action', {game_id:gameId, action_type:'report'});
-  showThinking(false);
-  if (res.data?.action_result?.phase === 'judgment') openJudgment();
-}
-
-function openJudgment() {
-  showModal('⚖ 最终判断', `
-    <p>请做出判断：</p>
-    <button class="btn-fraud" onclick="submitJudgment('fraud')">🔴 这是诈骗</button>
-    <button class="btn-legit" onclick="submitJudgment('legit')">🟢 不是诈骗</button>
-  `);
-}
-
-async function submitJudgment(choice) {
-  closeModal();
-  showThinking(true);
-  const res = await post('/game/judgment', {game_id:gameId, choice});
-  showThinking(false);
-  if (!res.success || !res.data) return;
-  const d = res.data;
-  const correct = d.judgment?.correct;
-  addMsg('system', `<b>${correct?'✅ 判断正确！':'❌ 判断错误！'}</b> 评分：${d.judgment?.score||0}/100（${d.judgment?.grade||'-'}）`);
-  if (d.judgment?.improvement_areas?.length) {
-    addMsg('system', '改进建议：<br>'+d.judgment.improvement_areas.map(i=>'· '+i).join('<br>'));
-  }
-  if (d.debrief?.fraudster_confession) {
-    const conf = d.debrief.fraudster_confession.replace(/\n/g,'<br>');
-    addMsg('system', '<b>诈骗分子自白：</b><br>'+conf);
-  }
-  if (d.debrief?.supervisor_debrief) {
-    showSupervisor(d.debrief.supervisor_debrief);
-  }
-  if (d.report) {
-    addMsg('system', '<b>📋 反诈报告：</b><br>'+d.report.replace(/\n/g,'<br>'));
-  }
-}
-
-// ==================== 督导 ====================
-function showSupervisor(text) {
-  const panel = document.getElementById('supervisorPanel');
-  // 简单的 Markdown 转换
-  let html = text
-    .replace(/###?\s*(.+)/g, '<h3>$1</h3>')
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\n\n/g, '<br><br>')
-    .replace(/\n/g, '<br>');
-  document.getElementById('supervisorContent').innerHTML = html;
-  panel.classList.add('show');
-}
-
-function toggleSupervisor() {
-  document.getElementById('supervisorPanel').classList.toggle('show');
-}
-
-// ==================== UI ====================
-function showModal(title, content) {
-  document.getElementById('modalContent').innerHTML = `
-    <span class="modal-close" onclick="closeModal()">✕</span>
-    <h3>${title}</h3>${content}`;
-  document.getElementById('modalOverlay').classList.add('show');
-}
-function closeModal() {
-  document.getElementById('modalOverlay').classList.remove('show');
-}
-function showToast(msg) {
-  const t = document.createElement('div');
-  t.className = 'env-toast'; t.textContent = '💡 '+msg;
-  document.body.appendChild(t);
-  setTimeout(() => t.remove(), 4000);
-}
-function switchTab(tab) {
-  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', (tab==='contacts'&&i===0)||(tab==='groups'&&i===1)));
-}
-// ==================== 启动 ====================
-loadScenarios();
-</script>
+<script src="/js/api.js"></script>
+<script src="/js/ui.js"></script>
+<script src="/js/charts.js"></script>
+<script src="/js/fx.js"></script>
+<script src="/js/app.js"></script>
 </body>
 </html>

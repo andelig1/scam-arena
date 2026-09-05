@@ -29,10 +29,12 @@ def _query_technique_library(keyword: str) -> str:
 class DirectorAgent(BaseAgent):
     """导演 Agent — 诈骗团队的大脑"""
 
-    def __init__(self, scenario: FraudScenario, fraudsters: list[FraudsterAgent]):
+    def __init__(self, scenario: FraudScenario, fraudsters: list[FraudsterAgent],
+                 team_memory=None):
         super().__init__("director", "诈骗导演", "strategic")
         self.scenario = scenario
         self.fraudsters = {f.agent_id: f for f in fraudsters}
+        self.team_memory = team_memory  # 诈骗团队共享记忆（学生画像、调查记录）
         self.tactics_log: list = []
         self.current_strategy = "建立信任"
         self.escalation_level = 0  # 0-4，对应四个策略阶段
@@ -51,11 +53,24 @@ class DirectorAgent(BaseAgent):
         @tool
         def assess_situation() -> str:
             """分析当前局面：学生警觉度、已泄露信息量、信任度、当前策略阶段。"""
+            profile_summary = ""
+            investigation = ""
+            if director_self.team_memory:
+                profile_summary = director_self.team_memory.get_profile_summary()
+                recent_actions = director_self.team_memory.student_investigation_actions[-5:]
+                if recent_actions:
+                    investigation = "\n".join(
+                        f"- 第{a['round']}轮：{a['type']} {a['content'][:40]}"
+                        for a in recent_actions
+                    )
             return f"""当前局面评估：
 - 策略阶段：{director_self.current_strategy}
 - 升级等级：{director_self.escalation_level}/4
 - 已使用策略记录：{director_self.tactics_log[-5:] if director_self.tactics_log else '无'}
-- 可用诈骗角色：{list(director_self.fraudsters.keys())}"""
+- 可用诈骗角色：{list(director_self.fraudsters.keys())}
+{profile_summary}
+- 学生最近的调查行动：
+{investigation if investigation else '（暂无调查行动）'}"""
 
         @tool
         def select_fraudster(strategy_goal: str) -> str:
@@ -124,6 +139,16 @@ class DirectorAgent(BaseAgent):
 
         result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
         messages = result.get("messages", [])
+
+        # ReAct 推理轨迹日志（不进游戏界面）
+        try:
+            from utils.agent_logger import log_agent_trajectory
+            ctx = getattr(self, "_ctx", None) or {}
+            log_agent_trajectory(
+                "director", ctx.get("game_id"), ctx.get("round", 0), messages)
+        except Exception:
+            pass
+
         for msg in reversed(messages):
             content = getattr(msg, "content", "")
             if content and "which_fraudster" in content:

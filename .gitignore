@@ -33,6 +33,7 @@ htmlcov/
 
 # ---- 运行时数据与日志 ----
 *.log
+*.jsonl
 logs/
 instance/
 *.sqlite
@@ -51,9 +52,27 @@ frontend/build/
 *.swp
 *.sublime-workspace
 
+# ---- AI 工具本地工作目录（会话记忆/草稿/截图等，一律不入库）----
+.claude/
+.workbuddy/
+.cursor/
+.cursorrules
+.cline/
+.continue/
+.aider*
+.trae/
+.copilot/
+.roo/
+
+# ---- 本地答辩素材/临时截图（如需入库请移到 docs/ 并 git add -f）----
+*.pptx
+/s[0-9]*.png
+/slide-outline.md
+
+# ---- 测试/工具运行时残留 ----
+data/envtest_*/
+data/test_*.db
+
 # ---- 操作系统 ----
 .DS_Store
 Thumbs.db
-
-# ---- 个人/本机配置 ----
-.claude/

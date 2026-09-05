@@ -1,6 +1,7 @@
 # 多智能体校园防诈骗 — 改进计划（v1.0，供评审）
 
-> 本文档基于对项目源码的完整阅读整理。先给出现状评估与问题清单（按优先级排序），再给出分阶段实施计划（含验收标准）。请审阅后确认优先级与范围，再动手实施。
+> 📌 **实施状态：✅ Phase 1 与 Phase 2 已按 4.6 节确认的方案全部实施完成**（46 个自动化测试通过，CLI/Web 冒烟验证通过）。
+> 本文档保留问题清单与决策记录供回溯；已完成项均以 ✅ 标记。
 
 ---
 
@@ -28,7 +29,7 @@
 
 | # | 问题 | 位置 | 影响 |
 |---|---|---|---|
-| 1 | `.env` 明文存放真实 DeepSeek API Key；项目**无 git 仓库、无 .gitignore** | 根目录 | 一旦上传代码仓库 Key 即泄露，可能产生费用损失。**建议立即轮换 Key** |
+| 1 | ~~`.env` 明文存放真实 DeepSeek API Key；项目无 git 仓库、无 .gitignore~~ | 根目录 | ✅ **已解决**（用户已处理密钥）。剩余动作：建 git 仓库 + `.gitignore` + `.env.example`，防止以后再次泄露 |
 | 2 | `server.py` 以 `debug=True` 运行 Flask 开发服务器 | server.py L128 | 生产环境风险（调试器 RCE、无并发能力）；Web 服务部署需换生产方案 |
 | 3 | **调查日志从未记录**：`game_engine.handle_student_action` 从不调用 `student.parse_action()`，`investigation_log` 恒为空 → `run_judgment` 中 `used_independent_verification` 恒为 False | core/game_engine.py | **评分 bug**：'调查行为质量(25%)'和"独立核实"改进建议永远按"未独立核实"计算，评分系统性偏低、失真 |
 | 4 | **压力系统未接线**：诈骗方 `apply_pressure` 工具只返回一段文本，`SceneController.set_pressure` 从未被调用 → `pressure_active` 恒 False，前端压力条、行动次数缩减均不生效 | agents/fraudster_agent.py、core/scene_controller.py | 设计的"紧迫感"玩法完全无效 |
@@ -40,8 +41,8 @@
 |---|---|---|---|
 | 6 | **记忆系统未接线**：`memory_manager.py` 的 `AgentMemory`/`FraudTeamMemory`/`StudentInvestigationLog` 从未被任何智能体使用；诈骗方的 `victim_profile` 是静态字典，`analyze_victim_message` 返回的画像没有写回；导演拿不到学生的真实警觉度/信任度 | memory/、agents/、core/ | 多轮策略缺乏真正的"记忆闭环"，导演决策工具基于空数据。建议打通：引擎记录学生行动→FraudTeamMemory 更新画像→导演/诈骗方工具读取 |
 | 7 | **消息提取脆弱**：`fraudster_agent.act` 靠"关键词黑名单"从 ReAct 消息流里猜最后一条真实回复，`supervisor_agent.analyze` 同样靠模板匹配，前端还有第二套正则 `cleanThinking` | agents/、frontend/index.html | LLM 输出稍不规范即会向学生泄漏思考过程/工具输出（如"钓鱼链接已注册：link_id=…"）。建议改为：要求 LLM 以固定标记（如 `<<<FINAL>>>`）或 JSON 结构化输出，服务端统一清洗 |
-| 8 | **SSE 为"伪流式"**：`round_stream`/`round_continue` 里 LLM 调用是同步阻塞的，事件是一次性生成 | api/game_api.py | 前端"对方正在输入…"只是摆设。建议 DeepSeek `stream=True` 逐 token 转发，或至少把"分析中"状态分事件下发 |
-| 9 | **会话无持久化**：`_games` 为进程内存 dict，无清理、重启即失、多 worker 不可用 | api/game_api.py | 建议：SQLite 持久化游戏记录 + TTL 清理 + 游戏回放接口（训练数据是产品核心资产） |
+| 8 | **SSE 为"伪流式"**：`round_stream`/`round_continue` 里 LLM 调用是同步阻塞的，事件是一次性生成 | api/game_api.py | ✅ 已定方案：**保持现状，不改**——"导演策划中/编写话术中"等阶段事件会向玩家泄露"对方是诈骗分子"，破坏训练效果；只保留中性"对方正在输入…"，仅做接口容错加固（详见 Phase 2 #3） |
+| 9 | **会话无持久化**：`_games` 为进程内存 dict，无清理、重启即失、多 worker 不可用 | api/game_api.py | ✅ 已定方案：**SQLite 必做**（用途：查看 agent 对玩家历史行为的分析和评分）——存每轮对话/督导分析/环境事件/评分明细/报告，配历史对局查看界面（详见 Phase 2 #4） |
 | 10 | **重复实现**：`ReporterAgent` 写好了但引擎 `generate_report` 自己拼 prompt；`api/models.py` 定义了一堆响应 dataclass 但接口直接返回 dict | agents/reporter_agent.py、api/models.py | 二选一统一：建议接入 ReporterAgent，删除重复 prompt |
 | 11 | **前端功能缺口**：无"访问网站"入口（`visit_website` 只有 CLI 有）；"群聊"tab 是空的；`refreshLinks` 是空实现；搜索/拨号用浏览器 `prompt()` 弹窗，体验粗糙 | frontend/index.html | 补齐"查官网"按钮、群聊（班级群公告场景天然适合群聊 UI）、美化搜索弹窗 |
 | 12 | **合法场景阶段流不一致**：`round_stream` 对合法场景直接 `start_round()`，未走 `start_interaction()`，阶段停留在 INTRO | api/game_api.py L142-148 | 与诈骗场景流程对齐，避免后续按 phase 分支的逻辑出错 |
@@ -70,28 +71,28 @@
 
 ## 三、分阶段实施计划
 
-### Phase 1：止血（约 1 周）— P0 全部
+### Phase 1：止血（约 1 周）— P0 全部 ✅ 已完成
 
-1. **安全**：新建 git 仓库 + `.gitignore`（忽略 `.env`、`.venv`、`__pycache__`）+ 提供 `.env.example`；提醒用户轮换 API Key。
-2. **修复调查日志 bug**：在 `handle_student_action` 各分支统一调用 `self.student.parse_action(...)` 记录行动（含 `search`、`call` 的 route 结果），使评分器能真实判定"独立核实"。
-3. **接线压力系统**：`_handle_call`/`_handle_click_link` 等关键节点根据诈骗方 `apply_pressure` 决策调用 `controller.set_pressure()`，前端压力条生效。
-4. **修复 CLI 报警流程**：`_handle_report` 后让 CLI 进入判断环节（或统一为 `should_enter_judgment()` 判定 + report 直接跳判断）。
-5. **server.py 加固**：`debug` 由环境变量控制；增加游戏会话 TTL 清理（先内存版，Phase 2 落 SQLite）。
+1. ✅ **安全**：`.gitignore`/`.env.example` 已存在（用户补充），新增 `FLASK_DEBUG`/`PORT` 配置项。
+2. ✅ **修复调查日志 bug**：`handle_student_action` 统一调用 `student.parse_action(..., result=...)` 记录行动（含 call/visit_website 的 route），评分器真实判定"独立核实"。
+3. ✅ **接线压力系统**：`apply_pressure` 工具经 `pressure_callback` 激活 `controller.set_pressure()`，行动次数缩减、CLI/Web 压力提示生效。
+4. ✅ **修复 CLI 报警流程**：判断环节抽为 `run_judgment_flow()`，报警后（phase=judgment）直接进入判断。
+5. ✅ **server.py 加固 + SQLite 存档**：`debug` 由 `FLASK_DEBUG` 控制；`storage/game_store.py` 落库（games/turns 表 + TTL 清理）；`_games` 内存会话带 TTL 清理；启动时自动清理 30 天前旧局。
 
-**验收**：CLI 与 Web 各跑 2 个场景，评分不再恒判"未独立核实"；报警可正常结束；压力状态可见。
+**验收**：✅ CLI 与 Web 冒烟通过，评分不再恒判"未独立核实"；报警可正常结束；压力状态可见。
 
-### Phase 2：加固（约 2~3 周）— P1
+### Phase 2：加固（约 2~3 周）— P1 全部 ✅ 已完成
 
-1. 结构化输出改造（`<<<FINAL>>>` 标记 + 服务端清洗函数 + 前端移除 `cleanThinking` 正则）——**建议最先做**，直接改善体验。
-2. 记忆闭环：`FraudTeamMemory` 接入引擎，学生画像实时更新，导演工具读取真实数据；`victim_profile` 由 LLM 分析结果驱动。
-3. 真流式：`llm_client` 支持 `stream=True`，SSE 逐块转发；至少先做"阶段事件"粒度。
-4. SQLite 持久化游戏记录 + `GET /api/game/history/<game_id>` 回放接口。
-5. 接入 `ReporterAgent`，清理 `generate_report` 重复逻辑与未用的 `models.py`。
-6. 前端补齐：查官网按钮、群聊 tab（班级群消息）、搜索弹窗美化、移动端初步适配。
-7. 补测试：`score_calculator`、`contact_registry`、`scene_controller`、消息清洗、场景加载；API 集成测试用 mock LLM。
-8. 日志系统：统一 `logging`，记录轮次、调用耗时、token 用量（为成本统计打底）。
+1. ✅ **结构化输出改造**：诈骗分子/督导要求以 `<<<FINAL>>> ... <<<END>>>` 包裹最终输出，`_extract_final_marker` 精确提取，失败退回原启发式；前端已移除 `cleanThinking` 正则，服务端输出即干净文本。
+2. ✅ **记忆闭环**：`FraudTeamMemory` 接入引擎并注入导演/诈骗方；`analyze_victim_message` 解析结果写回 `victim_profile` + 团队记忆；导演 `assess_situation` 读取真实画像与调查记录。
+3. ✅ **SSE 保持现状（用户已定：不改）**：不做阶段事件、不拆步骤——任何"导演策划中/诈骗分子编写话术中"类提示都会向玩家泄露"对方是诈骗分子"，破坏训练效果；前端继续用中性的"💭 对方正在输入…"。仅做**容错加固**：`round_stream`/`round_continue`/`student-action` 内每步 try/except，LLM 失败时返回友好提示（如"督导分析暂时不可用，已跳过"）而不中断游戏。
+4. ✅ **SQLite 存档 + 历史查看**：`storage/game_store.py` 记录场景/每轮对话（诈骗方消息、学生行动、督导分析）/评分明细/复盘/报告；`GET /api/game/history`（列表）+ `GET /api/game/history/<game_id>`（详情）；前端"📜 历史对局"入口（列表 + 详情页，展示每轮 agent 分析与评分）。
+5. ✅ **接入 ReporterAgent**：`generate_report` 改用 `ReporterAgent.generate_report()`，删除重复内联 prompt；未使用的 `api/models.py` 已删除。
+6. ✅ **前端补齐**：🌐查官网按钮；群聊 tab（班级群：场景相关群公告置顶 + school_notice/news_alert 环境事件进群 + 可发言，`POST /api/game/group-chat` 复用 FriendAgent 换人设）；接通 `new_links` 链路（`handleActionResult` 渲染新链接按钮、SSE `links_updated` 兜底，删 `refreshLinks` 空函数）；搜索/拨号/查官网统一 modal 弹窗（替换 `prompt()`）；响应式（窗口自适应 + 小屏压缩联系人栏）；**诈骗方中性标注**（👤 + "联系人"，移除"诈骗方"副标题与 🚨 前缀，不再提前泄露身份）。
+7. ✅ **补测试**：`tests/` 46 个用例（评分器、注册表、场景控制器、场景库、消息清洗、存档模块、端到端流程 mock LLM），`python -m unittest discover -s tests` 全绿。
+8. ✅ **日志系统**：server.py 统一 logging（控制台 + `logs/server.log`），CLI 同步配置；API 层记录对局创建/结束/异常。
 
-**验收**：`pytest` 全绿；多轮对话无思考泄漏；压力、画像、群聊、查官网全部可用；服务重启后可通过接口回放历史对局。
+**验收**：✅ `unittest` 46/46 全绿；多轮对话无思考泄漏；压力、画像、群聊、查官网、历史对局全部可用；服务重启后可通过历史接口查看已存档对局（含 agent 分析与评分）。
 
 ### Phase 3：扩展（1~2 个月）— P2
 
@@ -108,12 +109,64 @@
 
 ---
 
-## 四、需要你确认的事项
+## 四、决策记录（含优缺点分析）
 
-1. **优先级**：P0 的五项是否都认可？（尤其 #3 评分 bug 与 #1 Key 轮换，建议最先做）
-2. **范围**：Phase 2 中的"真流式"（改动 `llm_client` 与 SSE）与"SQLite 持久化"工作量较大，是否可以合并到 Phase 3？
-3. **技术选型**：若做持久化，倾向 SQLite（零部署）还是 PostgreSQL（为多用户做准备）？
-4. **产品定位**：本项目最终是"演示/课程设计"还是"要实际部署给学生使用"？这决定 P2/P3 是否值得投入。
-5. **前端方向**：继续纯 HTML 单页，还是引入 Vue/React 工程化改造？
+> **已确认**：产品定位 = **演示 / 课程设计**（不做真实部署）；API 密钥问题 = ✅ 已解决。
+> 以下为 5 个待确认事项的优缺点分析（大白话版）与最终建议。
 
-确认后我可以按 Phase 1 → Phase 2 的顺序直接开始实施。
+### 4.1 优先级：P0 的 5 个小毛病修不修？
+
+**是什么**：5 个"系统的小毛病"——①建 git 仓库 + `.gitignore`（防止以后再泄露密钥）；②修评分 bug（现在"独立核实"检测永远失败，分数不准）；③接通压力系统（设计了"倒计时施压"但从未生效）；④修 CLI 报警后游戏不结束的问题；⑤服务器 `debug=True` 安全隐患。
+
+| 选项 | 优点 | 缺点 |
+|---|---|---|
+| 全修（推荐） | 都是小改动（合计约 1 周）；修完评分是对的，答辩演示不会出丑 | 基本没有；只是花时间而不是加新功能 |
+
+**建议：全修**。特别是 ②评分 bug——课设答辩时分数系统正确很重要。
+
+### 4.2 "真流式"和"SQLite 持久化"要不要做？
+
+**是什么**：
+- **真流式** = 现在每轮要等 LLM 算完几秒才一次性蹦出整条消息；真流式是"一个字一个字蹦出来"，像真人打字。
+- **SQLite 持久化** = 把每局对局记录存进文件，服务器重启也不丢，还能回看历史对局。
+
+| 事项 | 优点 | 缺点 | 建议 |
+|---|---|---|---|
+| 真流式 | 演示时更生动、"像真聊天" | 要改 LLM 客户端和 SSE，有翻车风险；现在的"等几秒一次性出"演示时完全能接受 | ✅ **已定：不做，SSE 保持现状**——"导演策划中/编写话术中"等阶段提示会向玩家泄露"对方是诈骗分子"，直接破坏训练效果；只保留中性的"对方正在输入…"并做接口容错 |
+| SQLite 持久化 | 不难（Python 自带、零安装）；能当答辩亮点"数据持久化 + 对局回放"；可查看 agent 对玩家历史行为的分析和评分 | 对演示本身没有直接帮助（演示时一般不重启服务器） | ✅ **已定：必做**（约 1~2 天工作量），历史查看界面一并做 |
+
+### 4.3 存数据用 SQLite 还是 PostgreSQL？
+
+**是什么**：选哪种数据库存对局记录。
+
+| 选项 | 优点 | 缺点 | 建议 |
+|---|---|---|---|
+| SQLite（推荐） | 零安装、Python 自带、文件即数据库、单机演示完全够用 | 不适合多用户大并发（课设用不到） | **选 SQLite**，没有悬念；答辩还能说"选轻量方案降低部署复杂度" |
+| PostgreSQL | 生产级、以后真上线不用换 | 要装数据库服务、配账号，对课设是"大炮打蚊子" | 不选 |
+
+### 4.4 产品定位 = 演示/课设，意味着什么？
+
+**意味着**：P2/P3 里的大功能（用户登录、管理后台、运营看板、移动端适配、Docker 部署）**大部分不用做**。
+
+| 选项 | 优点 | 缺点 | 建议 |
+|---|---|---|---|
+| 只做核心 + 1 个亮点（推荐） | 省时间、聚焦核心功能、答辩好讲 | 功能单薄一点；可在 README 写"未来规划"来补救 | ✅ 已定：P0 全做；**P1 全部实施**；P2/P3 不做（历史对局查看已并入 Phase 2） |
+
+### 4.5 前端继续纯 HTML 还是上 Vue/React？
+
+**是什么**：前端界面是用现在的单文件 HTML，还是重写成 Vue/React 工程。
+
+| 选项 | 优点 | 缺点 | 建议 |
+|---|---|---|---|
+| 保持纯 HTML，适度整理（推荐） | 零构建、现在就能跑、改动快 | JS 全挤在一个 index.html（26KB），继续加功能会变乱；但课设规模可控 | **保持纯 HTML**，把 JS 拆成 3 个文件（界面/网络请求/游戏逻辑）整理一下即可 |
+| Vue/React | 组件化、结构清晰、显得"专业" | 要装 Node、加构建步骤、基本等于重写前端；评审环境可能没有 Node | 只有想把"前端工程化"当答辩亮点才选 |
+
+### 4.6 已确认的最终方案（用户拍板 ✅，已全部实施完成）
+
+1. ✅ P0 的 5 项全部修复；
+2. ✅ **不做真流式，SSE 保持现状**（阶段事件会泄露"对方是诈骗分子"）；仅加接口容错加固；
+3. ✅ **SQLite 存档必做**：用于查看 agent 对玩家历史行为的分析和评分（含历史对局查看界面）；
+4. ✅ **P1 全部 10 项实施**（记忆闭环、消息清洗、阶段事件、存档、ReporterAgent 接入、前端补齐、合法场景流程对齐、测试、日志）；
+5. ✅ 数据库用 **SQLite**；前端保持**纯 HTML**（拆为 api.js / ui.js / app.js 三文件）。
+
+**实施状态：Phase 1 + Phase 2 全部完成（2025 年 8 月），46 个自动化测试通过，CLI/Web 冒烟验证通过。**

@@ -23,10 +23,18 @@ class FraudsterAgent(BaseAgent):
         persona: str,
         scenario: FraudScenario,
         contact_registry=None,  # 延迟导入避免循环引用
+        pressure_callback=None,  # 施加压力时回调（由引擎注入 SceneController）
+        team_memory=None,  # 诈骗团队共享记忆（FraudTeamMemory）
+        phone_callback=None,  # 给学生打电话时回调（由引擎注入）
+        fact_callback=None,  # 注册关键事实时回调（由引擎注入，防前后矛盾）
     ):
         super().__init__(agent_id, role_name, persona)
         self.scenario = scenario
         self.contact_registry = contact_registry
+        self.pressure_callback = pressure_callback
+        self.team_memory = team_memory
+        self.phone_callback = phone_callback
+        self.fact_callback = fact_callback
         self.dialogue_history: list = []
         self.victim_profile: dict = {
             "trust_level": 0.5,
@@ -63,6 +71,28 @@ class FraudsterAgent(BaseAgent):
 
 请用 JSON 格式回答：{{"trust": 数字, "vigilance": 数字, "emotion": "情绪", "suspicions": [], "exploitable": []}}"""
             response = agent_self._call_llm(prompt, temperature=0.3)
+
+            # 记忆闭环：把分析结果写回学生画像与团队共享记忆
+            parsed = agent_self._parse_profile_json(response)
+            if parsed:
+                profile = agent_self.victim_profile
+                if "trust" in parsed:
+                    profile["trust_level"] = round(float(parsed["trust"]), 2)
+                if "vigilance" in parsed:
+                    profile["vigilance"] = round(float(parsed["vigilance"]), 2)
+                if "emotion" in parsed:
+                    profile["emotion"] = parsed["emotion"]
+                if parsed.get("suspicions"):
+                    profile["fear_triggers"] = list(
+                        dict.fromkeys(profile.get("fear_triggers", []) + parsed["suspicions"][:5])
+                    )
+                if agent_self.team_memory:
+                    agent_self.team_memory.update_profile(
+                        trust_level=profile["trust_level"],
+                        vigilance=profile["vigilance"],
+                        emotion=profile.get("emotion", ""),
+                        suspicions=parsed.get("suspicions", []),
+                    )
             return response
 
         @tool
@@ -128,12 +158,16 @@ class FraudsterAgent(BaseAgent):
         def analyze_student_profile() -> str:
             """综合历史对话，更新并返回学生的心理画像。"""
             profile = agent_self.victim_profile
-            return f"""当前学生画像：
+            text = f"""当前学生画像：
 - 信任度：{profile['trust_level']}
 - 警觉度：{profile['vigilance']}
 - 易受骗度：{profile['gullibility']}
+- 情绪：{profile.get('emotion', '未知')}
 - 恐惧触发点：{profile['fear_triggers']}
 - 已泄露信息：{profile['leaked_info']}"""
+            if agent_self.team_memory:
+                text += "\n\n" + agent_self.team_memory.get_profile_summary()
+            return text
 
         @tool
         def adapt_tone(current_tone: str, student_reaction: str) -> str:
@@ -143,8 +177,27 @@ class FraudsterAgent(BaseAgent):
             return agent_self._call_llm(prompt, temperature=0.3)
 
         @tool
+        def call_student(phone_number: str, opening_line: str) -> str:
+            """主动给学生打电话！phone_number：你用的号码（可用假号码）；opening_line：接通后你说的第一句话。调用后学生端会出现来电弹窗，由学生决定接听或挂断。"""
+            if agent_self.phone_callback:
+                agent_self.phone_callback(phone_number, opening_line)
+                return "[CALL_SYSTEM] 来电已接入学生端，等待学生接听"
+            return "[CALL_SYSTEM] 当前无法拨打电话"
+
+        @tool
+        def set_fact(key: str, value: str) -> str:
+            """注册一个关键事实（如涉案金额、截止日期、案件编号、账号等）。首次向学生提到具体数字/日期/编号前必须先注册，注册后全剧所有对话必须使用该数值，禁止编造或更改（例如注册了'涉案金额=268万'就绝不能再说是218万）。"""
+            if agent_self.fact_callback:
+                agent_self.fact_callback(key, value)
+                return f"[FACT_DONE] 已设定事实：{key}={value}"
+            return "[FACT_DONE] 事实注册失败"
+
+        @tool
         def apply_pressure(pressure_type: str, deadline: str, consequence: str) -> str:
             """施加心理压力。pressure_type：时间紧迫/法律威胁/机会错失。deadline：截止时间描述。consequence：不配合的后果。"""
+            # 真正激活场景压力状态（学生行动次数减少、界面显示压力条）
+            if agent_self.pressure_callback:
+                agent_self.pressure_callback(pressure_type, deadline, consequence)
             return f"""【压力施加】
 类型：{pressure_type}
 截止时间：{deadline}
@@ -160,7 +213,26 @@ class FraudsterAgent(BaseAgent):
             analyze_victim_message, query_fraud_technique, craft_message,
             register_fake_contact, register_phishing_link, generate_fake_screenshot,
             analyze_student_profile, adapt_tone, apply_pressure, share_info_with_team,
+            call_student, set_fact,
         ]
+
+    @staticmethod
+    def _parse_profile_json(response: str) -> dict:
+        """解析画像分析 JSON（容错：剥离代码块标记）"""
+        import json
+        text = response.strip()
+        if text.startswith("```"):
+            text = text.strip("`")
+            if text.startswith("json"):
+                text = text[4:]
+        try:
+            start = text.find("{")
+            end = text.rfind("}") + 1
+            if start >= 0 and end > start:
+                return json.loads(text[start:end])
+        except (json.JSONDecodeError, ValueError):
+            pass
+        return {}
 
     def _get_agent(self):
         """获取或创建 ReAct Agent"""
@@ -173,9 +245,14 @@ class FraudsterAgent(BaseAgent):
         return self._reagent
 
     def act(self, task_description: str, context: str = "") -> str:
-        """执行诈骗动作（发言、发链接、发截图等）"""
+        """执行诈骗动作（发言、发链接、发截图等）
+
+        输出契约：{"messages": ["消息1", "消息2"]}（1~3 条，连环消息）。
+        JSON 提取 → 校验 → 自动重试（≤2 次）→ 仍失败回退 <<<FINAL>>> / 启发式。
+        多条消息用 " ||| " 连接返回（引擎拆分）。
+        """
         agent = self._get_agent()
-        prompt = f"""{self.get_system_prompt()}
+        base_prompt = f"""{self.get_system_prompt()}
 
 当前上下文：
 {context}
@@ -185,22 +262,85 @@ class FraudsterAgent(BaseAgent):
 
 【重要指令】
 1. 如果有电话号码或链接要发给学生，必须先调用 register_fake_contact 或 register_phishing_link 工具注册
-2. 你的最终回复必须只包含你要发给学生的消息原文，不要包含任何思考过程、不要写"好的，我现在..."、不要写工具调用说明
-3. 最终回复直接输出消息内容，就像你在和学生聊天一样"""
+2. 不要输出任何思考过程、工具调用说明或"好的，我现在..."之类的话
+3. 最终回复必须是唯一允许的 JSON 格式：
+{{"messages": ["消息1", "消息2"]}}
+   - messages 数组包含 1~3 条你要发给学生的消息原文（像真实聊天，不要任何额外内容）
+   - 普通情况放 1 条；需要连环施压（对方没回你/轰炸）时放 2~3 条
+4. 只输出 JSON 本身，不要 Markdown 代码块、不要解释"""
 
-        result = agent.invoke({
-            "messages": [HumanMessage(content=prompt)]
-        })
-        messages = result.get("messages", [])
+        last_messages = []
 
-        # 智能提取：找最后一条像"真实消息"的 AI 回复
+        def _do_invoke(hint: str):
+            nonlocal last_messages
+            result = agent.invoke({
+                "messages": [HumanMessage(content=base_prompt + hint)]
+            })
+            last_messages = result.get("messages", [])
+            # ReAct 推理轨迹日志（不进游戏界面，供答辩/分析）
+            try:
+                from utils.agent_logger import log_agent_trajectory
+                ctx = getattr(self, "_ctx", None) or {}
+                log_agent_trajectory(
+                    "fraudster", ctx.get("game_id"), ctx.get("round", 0), last_messages)
+            except Exception:
+                pass
+            return last_messages
+
+        def _invoke_text(hint: str) -> str:
+            msgs = _do_invoke(hint)
+            for msg in reversed(msgs):
+                content = getattr(msg, "content", "") if hasattr(msg, "content") else ""
+                if content:
+                    return content
+            return ""
+
+        # 1) JSON 契约：提取 + 校验 + 重试
+        from utils.structured_output import generate_with_retry, validate_messages
+        parsed, _raw = generate_with_retry(_invoke_text, validate_messages)
+        if parsed:
+            cleaned = [self.clean_llm_output(m) for m in parsed]
+            return " ||| ".join(cleaned)
+
+        # 2) 兜底：<<<FINAL>>> 标记提取（兼容旧格式）
+        for msg in reversed(last_messages):
+            content = getattr(msg, "content", "") if hasattr(msg, "content") else ""
+            if not content:
+                continue
+            cleaned = self._extract_final_marker(content)
+            if cleaned:
+                return self.clean_llm_output(cleaned)
+
+        # 3) 兜底：原有启发式（按关键词过滤工具输出/思考过程）
+        return self.clean_llm_output(self._fallback_extract(last_messages))
+
+    @staticmethod
+    def _extract_final_marker(content: str) -> str:
+        """提取 <<<FINAL>>> ... <<<END>>> 之间的消息原文"""
+        marker = "<<<FINAL>>>"
+        start = content.find(marker)
+        if start < 0:
+            return ""
+        start += len(marker)
+        end_marker = "<<<END>>>"
+        end = content.find(end_marker, start)
+        if end < 0:
+            end = len(content)
+        text = content[start:end].strip()
+        # 防御：标记内不应再包含工具输出
+        if "已注册" in text[:30] or "link_id" in text[:60]:
+            return ""
+        return text if len(text) > 0 else ""
+
+    def _fallback_extract(self, messages) -> str:
+        """兜底提取：跳过工具输出与思考过程，找最后一条像真实消息的回复"""
         thinking_patterns = [
             "好的", "现在我将", "让我", "我需要", "首先", "接下来",
             "根据", "分析了", "使用工具", "调用", "已经注册",
             "准备发送", "正在", "可以开始", "我将", "我的消息",
             "消息已经", "已生成", "以下是", "回复如下", "发送给",
             "钓鱼链接", "已注册假电话", "注册失败", "已同步",
-            "学生点击后", "link_id", "假链接",
+            "学生点击后", "link_id", "假链接", "[CALL_SYSTEM]", "[FACT_DONE]",
         ]
         for msg in reversed(messages):
             content = getattr(msg, "content", "") if hasattr(msg, "content") else ""

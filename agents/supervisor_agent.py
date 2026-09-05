@@ -135,7 +135,7 @@ class SupervisorAgent(BaseAgent):
             student_actions: 学生本轮调查行动
         """
         agent = self._get_agent()
-        prompt = f"""请分析以下诈骗场景，并生成反诈督导讲解。
+        base_prompt = f"""请分析以下诈骗场景，并生成反诈督导讲解。
 
 诈骗分子消息：{fraudster_message}
 
@@ -149,17 +149,151 @@ class SupervisorAgent(BaseAgent):
 3. 用 analyze_psychological_manipulation 分析心理操控
 4. 如果学生有调查行动，用 check_student_investigation 评估
 
-最后请按照以下模板生成督导讲解（使用纯文本格式，不要用 Markdown 的 ### 或 ** 符号，用【】做标题）：
+最后请按照以下模板生成督导讲解（使用纯文本格式，不要用 Markdown 的 ### 或 ** 符号，用【】做标题），
+并把整段讲解放在 JSON 中输出（唯一允许的最终输出格式，不要输出 JSON 以外的任何文字）：
+{{"analysis": "【本轮诈骗手法分析】\n诈骗类型：（手法名称）\n手法解析：（一句话解释）\n⚠ 破绽指标：（列出可疑点）\n✓ 正确应对：（给出建议）\n📚 真实案例：（简短引用，如适用）"}}"""
 
-【本轮诈骗手法分析】
-诈骗类型：（手法名称）
-手法解析：（一句话解释）
-⚠ 破绽指标：（列出可疑点）
-✓ 正确应对：（给出建议）
-📚 真实案例：（简短引用，如适用）"""
+        last_messages = []
 
-        result = agent.invoke({"messages": [HumanMessage(content=prompt)]})
-        messages = result.get("messages", [])
+        def _do_invoke(hint: str):
+            nonlocal last_messages
+            result = agent.invoke({"messages": [HumanMessage(content=base_prompt + hint)]})
+            last_messages = result.get("messages", [])
+            # ReAct 推理轨迹日志（不进游戏界面）
+            try:
+                from utils.agent_logger import log_agent_trajectory
+                ctx = getattr(self, "_ctx", None) or {}
+                log_agent_trajectory(
+                    "supervisor", ctx.get("game_id"), ctx.get("round", 0), last_messages)
+            except Exception:
+                pass
+            return last_messages
+
+        def _invoke_text(hint: str) -> str:
+            msgs = _do_invoke(hint)
+            for msg in reversed(msgs):
+                content = getattr(msg, "content", "")
+                if content:
+                    return content
+            return ""
+
+        # 1) JSON 契约：提取 + 校验 + 重试
+        from utils.structured_output import generate_with_retry, validate_analysis
+        parsed, _raw = generate_with_retry(_invoke_text, validate_analysis)
+        if parsed:
+            cleaned = self.clean_llm_output(parsed)
+            self.observed_techniques.append({
+                "round": len(self.observed_techniques) + 1,
+                "content": cleaned[:200],
+            })
+            return cleaned
+
+        # 2) 兜底：<<<FINAL>>> 标记提取（兼容旧格式）
+        for msg in reversed(last_messages):
+            content = getattr(msg, "content", "")
+            if not content:
+                continue
+            cleaned = self._extract_final_marker(content)
+            if cleaned:
+                cleaned = self.clean_llm_output(cleaned)
+                self.observed_techniques.append({
+                    "round": len(self.observed_techniques) + 1,
+                    "content": cleaned[:200],
+                })
+                return cleaned
+
+        # 3) 兜底：原有启发式
+        return self.clean_llm_output(self._fallback_extract(last_messages))
+
+    @staticmethod
+    def _extract_final_marker(content: str) -> str:
+        """提取 <<<FINAL>>> ... <<<END>>> 之间的讲解文本"""
+        marker = "<<<FINAL>>>"
+        start = content.find(marker)
+        if start < 0:
+            return ""
+        start += len(marker)
+        end_marker = "<<<END>>>"
+        end = content.find(end_marker, start)
+        if end < 0:
+            end = len(content)
+        return content[start:end].strip()
+
+    def analyze_legit_debrief(self, context: str = "",
+                              student_actions: str = "") -> str:
+        """合法场景的复盘讲解（不识别诈骗手法！）
+
+        合法场景中没有诈骗分子，应复盘：确认流程是否规范、
+        信息收集是否合理、是否存在过度怀疑/信任不足。
+        """
+        agent = self._get_agent()
+        base_prompt = f"""这是一个【合法场景】的模拟训练，场景中没有任何诈骗分子。
+请生成一份面向大学生的复盘讲解，内容围绕：
+
+1. 本次合法通知的处理流程是否规范（例如：是否通过官方渠道确认了信息真实性）
+2. 学生在沟通过程中做得好的地方
+3. 需要改进的地方（如：过度怀疑合法信息、或未核实就轻信）
+4. 遇到类似合法通知时的正确做法
+
+全程对话：
+{context if context else '（无对话记录）'}
+
+学生调查行动：
+{student_actions if student_actions else '（未进行任何调查行动）'}
+
+【重要】这是合法场景，绝对不要编造"诈骗手法"或"诈骗类型"！
+请把整段复盘讲解放在 JSON 中输出（唯一允许的最终输出格式，不要输出 JSON 以外的任何文字）：
+{{"analysis": "【合法场景复盘】\n流程评估：（确认流程是否规范）\n✓ 做得好的地方：（列出）\n⚠ 需要改进：（列出）\n📚 正确做法：（给出建议）"}}"""
+
+        last_messages = []
+
+        def _do_invoke(hint: str):
+            nonlocal last_messages
+            result = agent.invoke({"messages": [HumanMessage(content=base_prompt + hint)]})
+            last_messages = result.get("messages", [])
+            # ReAct 推理轨迹日志（不进游戏界面）
+            try:
+                from utils.agent_logger import log_agent_trajectory
+                ctx = getattr(self, "_ctx", None) or {}
+                log_agent_trajectory(
+                    "supervisor", ctx.get("game_id"), ctx.get("round", 0), last_messages)
+            except Exception:
+                pass
+            return last_messages
+
+        def _invoke_text(hint: str) -> str:
+            msgs = _do_invoke(hint)
+            for msg in reversed(msgs):
+                content = getattr(msg, "content", "")
+                if content:
+                    return content
+            return ""
+
+        # 1) JSON 契约：提取 + 校验 + 重试
+        from utils.structured_output import generate_with_retry, validate_analysis
+        parsed, _raw = generate_with_retry(_invoke_text, validate_analysis)
+        if parsed:
+            return self.clean_llm_output(parsed)
+
+        # 2) 兜底：<<<FINAL>>> 标记提取（兼容旧格式）
+        for msg in reversed(last_messages):
+            content = getattr(msg, "content", "")
+            if not content:
+                continue
+            cleaned = self._extract_final_marker(content)
+            if cleaned:
+                return cleaned
+
+        # 3) 兜底：最后一条像讲解的消息（合法场景不记录 observed_techniques）
+        for msg in reversed(last_messages):
+            content = getattr(msg, "content", "")
+            if content and len(content) > 30 and not content.strip().startswith("{"):
+                return content
+
+        return "（复盘讲解暂时不可用）"
+
+    def _fallback_extract(self, messages) -> str:
+        """兜底提取：跳过思考过程，找最后一条像讲解的消息"""
         thinking_patterns = ["好的", "现在我将", "让我", "我需要", "首先", "根据分析"]
         for msg in reversed(messages):
             content = getattr(msg, "content", "")

@@ -16,10 +16,24 @@ class StudentScore:
     overall_score: float           # 0-100
     grade: str                     # S/A/B/C/D
     improvement_areas: list[str] = field(default_factory=list)
+    dimension_scores: dict = field(default_factory=dict)  # 五维得分（学习档案雷达图）
 
 
 class ScoreCalculator:
     """学生表现评分计算器"""
+
+    @staticmethod
+    def _grade(overall: float) -> str:
+        """总分 → 等级（S/A/B/C/D）"""
+        if overall >= 90:
+            return "S"
+        elif overall >= 75:
+            return "A"
+        elif overall >= 60:
+            return "B"
+        elif overall >= 40:
+            return "C"
+        return "D"
 
     @staticmethod
     def calculate(
@@ -88,16 +102,7 @@ class ScoreCalculator:
         )
 
         # 等级
-        if overall >= 90:
-            grade = "S"
-        elif overall >= 75:
-            grade = "A"
-        elif overall >= 60:
-            grade = "B"
-        elif overall >= 40:
-            grade = "C"
-        else:
-            grade = "D"
+        grade = ScoreCalculator._grade(overall)
 
         # 改进建议
         improvements = []
@@ -121,4 +126,11 @@ class ScoreCalculator:
             overall_score=round(overall, 1),
             grade=grade,
             improvement_areas=improvements,
+            dimension_scores={
+                "judgment": round(judgment_score, 1),
+                "investigation": round(investigation_score, 1),
+                "vigilance": round(vigilance_score, 1),
+                "details": round(details_score, 1),
+                "efficiency": round(efficiency_score, 1),
+            },
         )

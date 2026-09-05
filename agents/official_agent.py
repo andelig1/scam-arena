@@ -33,5 +33,26 @@ class OfficialAgent(BaseAgent):
         prompt = f"""学生来电询问：
 "{student_query}"
 
-请以{self.institution}工作人员的身份专业地回答。如果学生询问的事项与你知道的真实信息不符，直接告知真相。"""
+学生拨打的号码：{caller_number or self.ground_truth.real_phone}
+
+请以{self.institution}工作人员的身份专业地回答。如果学生询问的事项与你知道的真实信息不符，直接告知真相。
+
+注意：学生正在拨打的就是本机构官方电话（{self.ground_truth.real_phone}），他已经在你面前、处于正确核实渠道——
+不要建议他"再拨打官方电话/再换渠道核实"，直接回答即可。"""
+        return self._call_llm(prompt, temperature=0.5)
+
+    def chat_reply(self, student_message: str, context: str = "") -> str:
+        """回复学生的聊天消息（如微信/QQ 上咨询辅导员）
+
+        与接电话一样：基于真实信息作答，永远说真话。
+        """
+        prompt = f"""学生发来消息：
+"{student_message}"
+
+{context}
+
+请以{self.institution}工作人员的身份通过消息回复。要求：
+- 语气专业、耐心，像真实的官方工作人员在消息里答疑
+- 如果学生询问的事项与真实信息不符，直接告知真相，并给出正确流程
+- 回复口语化一些（消息沟通），但保持正式得体，控制在 100 字以内"""
         return self._call_llm(prompt, temperature=0.5)

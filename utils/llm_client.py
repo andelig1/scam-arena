@@ -131,3 +131,21 @@ def reset_llm_client():
     _global_client = None
     DeepSeekClient._llm = None
     DeepSeekClient._instance = None
+
+
+def update_api_key(api_key: str):
+    """运行时更新 API Key（内存生效，新对局使用新 Key）
+
+    Args:
+        api_key: 新的 DeepSeek API Key（非空）
+    """
+    if not api_key or not api_key.strip():
+        raise ValueError("API Key 不能为空")
+    LLMConfig.DEEPSEEK_API_KEY = api_key.strip()
+    reset_llm_client()
+
+
+def clear_api_key():
+    """清空运行时 API Key（进入未配置状态；调用方需同时持久化到 .env）"""
+    LLMConfig.DEEPSEEK_API_KEY = ""
+    reset_llm_client()
